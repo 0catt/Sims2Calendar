@@ -1,0 +1,512 @@
+Sims2Calendar = Sims2Calendar or {}
+
+Sims2Calendar.ControllerStage = 2
+Sims2Calendar.StageStarting = 3
+Sims2Calendar.ControllerArmed = 4
+Sims2Calendar.ControllerYear = 5
+Sims2Calendar.ControllerMonth = 6
+Sims2Calendar.ControllerDay = 8
+Sims2Calendar.ControllerHour = 9
+Sims2Calendar.ResultCheckFrames = 30
+Sims2Calendar.RetryMinutes = 10
+Sims2Calendar.GiveUpMinutes = 120
+Sims2Calendar.MaxWaitMinutes = 240
+
+function Sims2Calendar.DateFromDayNumber(dayNumber)
+    local era = math.floor(dayNumber / 146097)
+    local dayOfEra = dayNumber - era * 146097
+    local yearOfEra = math.floor((dayOfEra - math.floor(dayOfEra / 1460) + math.floor(dayOfEra / 36524) -
+        math.floor(dayOfEra / 146096)) / 365)
+    local dayOfYear = dayOfEra - (365 * yearOfEra + math.floor(yearOfEra / 4) - math.floor(yearOfEra / 100))
+    local shiftedMonth = math.floor((5 * dayOfYear + 2) / 153)
+    local day = dayOfYear - math.floor((153 * shiftedMonth + 2) / 5) + 1
+    local month = shiftedMonth + 3
+    if shiftedMonth >= 10 then
+        month = shiftedMonth - 9
+    end
+    local year = yearOfEra + era * 400
+    if month <= 2 then
+        year = year + 1
+    end
+    return year, month, day
+end
+
+function Sims2Calendar.Attribute(controller, index)
+    return GetObjectAttribute(controller, index)
+end
+
+function Sims2Calendar.Minutes(today)
+    return today.dayNumber * 1440 + today.hour * 60 + (today.minute or 0)
+end
+
+function Sims2Calendar.EventStart(event)
+    return event.dayNumber * 1440 + event.hour * 60
+end
+
+function Sims2Calendar.EventDeadline(event)
+    return math.min(Sims2Calendar.EventStart(event) + Sims2Calendar.MaxWaitMinutes, event.dayNumber * 1440 + 1440)
+end
+
+function Sims2Calendar.EventName(event)
+    return Sims2Calendar.EventTypes[event.type] or "event"
+end
+
+function Sims2Calendar.HostObject(event)
+    local id = Sims2Calendar.Try(function() return Neighbor.new(event.host):GetObjectID() end)
+    if type(id) ~= "number" or id <= 0 then
+        return nil
+    end
+    if not Sims2Calendar.Try(function() return GetObjectName(id) end) then
+        return nil
+    end
+    return id
+end
+
+Sims2Calendar.PlannedHostOnly = { [2] = true, [3] = true }
+Sims2Calendar.UseStandInHost = true
+Sims2Calendar.HostRefreshMinutes = 60
+
+function Sims2Calendar.PresentObject(id)
+    if type(id) ~= "number" or id <= 0 then
+        return nil
+    end
+    if not Sims2Calendar.Try(function() return GetObjectName(id) end) then
+        return nil
+    end
+    return id
+end
+
+function Sims2Calendar.StandInHost(event, today)
+    if not Sims2Calendar.UseStandInHost or Sims2Calendar.PlannedHostOnly[event.type] then
+        return nil
+    end
+    local sims = Sims2Calendar.HouseholdSims(today)
+    local context = Sims2Calendar.NewHostContext(today, { offset = 0, dayNumber = today.dayNumber }, sims)
+    for index = 1, table.getn(sims) do
+        local sim = sims[index]
+        if sim.nid ~= event.host and Sims2Calendar.PresentObject(sim.objectId) and
+            Sims2Calendar.CanHost(sim, event.type, context) then
+            return sim
+        end
+    end
+    return nil
+end
+
+function Sims2Calendar.IsEarlier(first, second)
+    return Sims2Calendar.EventStart(first) < Sims2Calendar.EventStart(second)
+end
+
+function Sims2Calendar.LoadParty(controller, event, hostObject)
+    SetObjectArray(controller, Sims2Calendar.ControllerGuests, event.guests or {})
+    SetObjectAttribute(controller, Sims2Calendar.ControllerPartyKind, Sims2Calendar.PartyKinds[event.type])
+    SetObjectAttribute(controller, Sims2Calendar.ControllerHost, hostObject or 0)
+end
+
+function Sims2Calendar.Arm(controller, event)
+    local year, month, day = Sims2Calendar.DateFromDayNumber(event.dayNumber)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerArmed, 0)
+    Sims2Calendar.LoadParty(controller, event, Sims2Calendar.HostObject(event))
+    SetObjectAttribute(controller, Sims2Calendar.ControllerYear, year)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerMonth, month)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerDay, day)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerHour, event.hour)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerArmed, 1)
+    Sims2Calendar.armedEvent = event
+    Sims2Calendar.Log("armed " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) ..
+        " for " .. year .. "-" .. month .. "-" .. day .. " " .. event.hour .. ":00")
+end
+
+function Sims2Calendar.Disarm(controller)
+    Sims2Calendar.armedEvent = nil
+    if controller then
+        SetObjectAttribute(controller, Sims2Calendar.ControllerArmed, 0)
+    end
+end
+
+function Sims2Calendar.BeginPending(event, now)
+    Sims2Calendar.pending = {
+        event = event,
+        deadline = Sims2Calendar.EventDeadline(event),
+        nextTry = now,
+        waitingResult = false,
+        pushed = false,
+    }
+    Sims2Calendar.Log("pending " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName))
+end
+
+function Sims2Calendar.FinishPending(today, message)
+    local pending = Sims2Calendar.pending
+    Sims2Calendar.pending = nil
+    if not pending then
+        return
+    end
+    Sims2Calendar.RemoveEvent(today, pending.event.dayNumber)
+    if message then
+        Sims2Calendar.Notify(message)
+    end
+end
+
+function Sims2Calendar.NotifyWaiting(pending, reason)
+    if pending.notified then
+        return
+    end
+    pending.notified = true
+    local event = pending.event
+    local name = pending.standIn and pending.standIn.name or event.hostName
+    Sims2Calendar.Notify(tostring(name) .. " " .. reason .. ", so the " .. Sims2Calendar.EventName(event) ..
+        " will start when they can. The calendar keeps trying until " ..
+        Sims2Calendar.HourText(math.floor(math.mod(pending.deadline, 1440) / 60)) .. ".")
+end
+
+function Sims2Calendar.PendingHost(pending, today)
+    local event = pending.event
+    local plannedObject = Sims2Calendar.HostObject(event)
+    if plannedObject and (pending.hostFailures or 0) == 0 then
+        return plannedObject, event.hostName, false
+    end
+    local standIn = pending.standIn
+    if not standIn or not Sims2Calendar.PresentObject(standIn.objectId) then
+        standIn = Sims2Calendar.StandInHost(event, today)
+    end
+    if standIn then
+        return standIn.objectId, standIn.name, standIn
+    end
+    if plannedObject then
+        return plannedObject, event.hostName, false
+    end
+    return nil
+end
+
+function Sims2Calendar.TryPending(controller, today, now)
+    local pending = Sims2Calendar.pending
+    local event = pending.event
+    if now >= pending.deadline or (pending.presentSince and now > pending.presentSince + Sims2Calendar.GiveUpMinutes) then
+        Sims2Calendar.FinishPending(today, tostring(event.hostName) .. " couldn't start the " ..
+            Sims2Calendar.EventName(event) .. " planned for " .. Sims2Calendar.HourText(event.hour) ..
+            ", so it was cancelled.")
+        return true
+    end
+    pending.nextTry = now + Sims2Calendar.RetryMinutes
+    if pending.pushed then
+        pending.pushed = false
+        pending.hostFailures = (pending.hostFailures or 0) + 1
+    end
+    local hostObject, hostName, standIn = Sims2Calendar.PendingHost(pending, today)
+    if not hostObject then
+        pending.standIn = nil
+        pending.presentSince = nil
+        Sims2Calendar.NotifyWaiting(pending, "isn't on the lot")
+        return false
+    end
+    if standIn then
+        if not pending.standIn or pending.standIn.nid ~= standIn.nid then
+            pending.presentSince = nil
+            Sims2Calendar.Notify(tostring(event.hostName) .. " can't start the " .. Sims2Calendar.EventName(event) ..
+                " right now, so " .. standIn.name .. " is starting it.")
+        end
+        pending.standIn = standIn
+    else
+        pending.standIn = nil
+        if (pending.hostFailures or 0) > 0 then
+            Sims2Calendar.NotifyWaiting(pending, "can't start it right now")
+        end
+    end
+    Sims2Calendar.Disarm(controller)
+    Sims2Calendar.LoadParty(controller, event, hostObject)
+    SetObjectAttribute(controller, Sims2Calendar.ControllerRequest, Sims2Calendar.RequestStartParty)
+    pending.waitingResult = true
+    Sims2Calendar.Log("asking " .. tostring(hostName) .. " (object " .. hostObject .. ") to start the " ..
+        Sims2Calendar.EventName(event))
+    return false
+end
+
+function Sims2Calendar.ReadResult(controller, now)
+    local result = Sims2Calendar.Attribute(controller, Sims2Calendar.ControllerRequest)
+    if result ~= Sims2Calendar.ResultStarted and result ~= Sims2Calendar.ResultNotStarted then
+        return false
+    end
+    SetObjectAttribute(controller, Sims2Calendar.ControllerRequest, 0)
+    Sims2Calendar.Log("controller result " .. result)
+    if not Sims2Calendar.pending then
+        if not Sims2Calendar.armedEvent then
+            return true
+        end
+        Sims2Calendar.BeginPending(Sims2Calendar.armedEvent, now)
+        Sims2Calendar.armedEvent = nil
+    end
+    local pending = Sims2Calendar.pending
+    pending.waitingResult = false
+    pending.nextTry = now + Sims2Calendar.RetryMinutes
+    if result == Sims2Calendar.ResultStarted then
+        pending.pushed = true
+        pending.presentSince = pending.presentSince or now
+    else
+        pending.presentSince = nil
+        pending.hostFailures = (pending.hostFailures or 0) + 1
+        if pending.hostFailures == 1 then
+            pending.nextTry = now
+        end
+    end
+    return true
+end
+
+function Sims2Calendar.Sync()
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart then
+        return
+    end
+    if Sims2Calendar.LotProblem() then
+        Sims2Calendar.scheduleController = nil
+        Sims2Calendar.pending = nil
+        return
+    end
+    local today = Sims2Calendar.GetToday()
+    local now = Sims2Calendar.Minutes(today)
+    local controller = Sims2Calendar.FindController()
+    if controller then
+        Sims2Calendar.ReadResult(controller, now)
+    end
+    local pending = Sims2Calendar.pending
+    local events = Sims2Calendar.LoadEvents(today)
+    local nextEvent = nil
+    for index = 1, table.getn(events) do
+        local event = events[index]
+        local start = Sims2Calendar.EventStart(event)
+        local supported = Sims2Calendar.PartyKinds[event.type] ~= nil
+        if pending and pending.event.dayNumber == event.dayNumber then
+            pending.event = event
+        elseif now >= Sims2Calendar.EventDeadline(event) or (not supported and now >= start) then
+            Sims2Calendar.RemoveEvent(today, event.dayNumber)
+            if supported then
+                Sims2Calendar.Notify("the " .. Sims2Calendar.EventName(event) .. " planned by " ..
+                    tostring(event.hostName) .. " for " .. Sims2Calendar.HourText(event.hour) .. " was missed.")
+            else
+                Sims2Calendar.Notify("the calendar can't start a " .. Sims2Calendar.EventName(event) ..
+                    " yet, so the one planned by " .. tostring(event.hostName) .. " was skipped.")
+            end
+        elseif supported and now >= start and not pending then
+            Sims2Calendar.BeginPending(event, now)
+            pending = Sims2Calendar.pending
+        elseif supported and now < start and (not nextEvent or Sims2Calendar.IsEarlier(event, nextEvent)) then
+            nextEvent = event
+        end
+    end
+    if pending and not Sims2Calendar.pending then
+        pending = nil
+    end
+    if (pending or nextEvent) and not controller then
+        controller = Sims2Calendar.Controller()
+    end
+    Sims2Calendar.scheduleController = controller
+    if not controller then
+        return
+    end
+    if pending and pending.waitingResult then
+        return
+    end
+    if nextEvent then
+        Sims2Calendar.Arm(controller, nextEvent)
+    else
+        Sims2Calendar.Disarm(controller)
+    end
+end
+
+function Sims2Calendar.SafeSync()
+    local ok, problem = pcall(Sims2Calendar.Sync)
+    if not ok then
+        Sims2Calendar.Log("sync failed: " .. tostring(problem))
+    end
+end
+
+function Sims2Calendar.CheckStarted()
+    Sims2Calendar.scheduleFrames = (Sims2Calendar.scheduleFrames or 0) + 1
+    if Sims2Calendar.scheduleFrames < Sims2Calendar.ResultCheckFrames then
+        return
+    end
+    Sims2Calendar.scheduleFrames = 0
+    local controller = Sims2Calendar.scheduleController
+    if not controller or Sims2Calendar.partyStart or Sims2Calendar.guestPick then
+        return
+    end
+    local ok, result = pcall(Sims2Calendar.Attribute, controller, Sims2Calendar.ControllerRequest)
+    if not ok then
+        Sims2Calendar.scheduleController = nil
+        return
+    end
+    if result == Sims2Calendar.ResultStarted or result == Sims2Calendar.ResultNotStarted then
+        Sims2Calendar.SafeSync()
+        return
+    end
+    local pending = Sims2Calendar.pending
+    local armed = Sims2Calendar.armedEvent
+    if not pending and armed then
+        local today = Sims2Calendar.GetToday()
+        if Sims2Calendar.Minutes(today) >= Sims2Calendar.EventStart(armed) - Sims2Calendar.HostRefreshMinutes then
+            SetObjectAttribute(controller, Sims2Calendar.ControllerHost, Sims2Calendar.HostObject(armed) or 0)
+        end
+        return
+    end
+    if not pending or pending.waitingResult then
+        return
+    end
+    local today = Sims2Calendar.GetToday()
+    local now = Sims2Calendar.Minutes(today)
+    if pending.pushed and Sims2Calendar.Attribute(controller, Sims2Calendar.ControllerStage) ~= Sims2Calendar.StageStarting then
+        Sims2Calendar.Log("the " .. Sims2Calendar.EventName(pending.event) .. " started")
+        Sims2Calendar.FinishPending(today, nil)
+        Sims2Calendar.SafeSync()
+        return
+    end
+    if now < pending.nextTry then
+        return
+    end
+    if Sims2Calendar.TryPending(controller, today, now) then
+        Sims2Calendar.SafeSync()
+    end
+end
+
+Sims2Calendar.LiveUpdateFrames = 60
+
+function Sims2Calendar.TickCalendar()
+    local live = Sims2Calendar.liveCalendar
+    if not live then
+        return
+    end
+    Sims2Calendar.liveFrames = (Sims2Calendar.liveFrames or 0) + 1
+    if Sims2Calendar.liveFrames < Sims2Calendar.LiveUpdateFrames then
+        return
+    end
+    Sims2Calendar.liveFrames = 0
+    live.update(live.window)
+end
+
+if not Sims2Calendar.scheduleCallbacks then
+    Sims2Calendar.scheduleCallbacks = true
+    AddGameCallback(Delegates.OnLotLoaded, function()
+        Sims2Calendar.scheduleController = nil
+        Sims2Calendar.controllerId = nil
+        Sims2Calendar.controllerCreated = false
+        Sims2Calendar.pending = nil
+        Sims2Calendar.armedEvent = nil
+        Sims2Calendar.SafeSync()
+    end, 0)
+    AddGameCallback(Delegates.OnFrameUpdate, function()
+        local ok, problem = pcall(Sims2Calendar.CheckStarted)
+        if not ok then
+            Sims2Calendar.Log("schedule check failed: " .. tostring(problem))
+        end
+        ok, problem = pcall(Sims2Calendar.TickCalendar)
+        if not ok then
+            Sims2Calendar.liveCalendar = nil
+            Sims2Calendar.Log("calendar update failed: " .. tostring(problem))
+        end
+    end, 0)
+end
+
+Sims2Calendar.ControllerPartyObject = 10
+Sims2Calendar.PartyControllerName = "Controller - Party"
+Sims2Calendar.PartyControllerGuid = tonumber("2C91C16A", 16)
+Sims2Calendar.PartyRanks = {
+    { 175, "Roof Raiser" },
+    { 70, "Good Time" },
+    { 30, "Not Bad" },
+    { -25, "Snoozer" },
+    { -100, "Real Dud" },
+}
+Sims2Calendar.PartyKindEvents = { [0] = 1, [1] = 4, [2] = 2, [3] = 3 }
+
+function Sims2Calendar.PartyRank(score)
+    for index = 1, table.getn(Sims2Calendar.PartyRanks) do
+        if score >= Sims2Calendar.PartyRanks[index][1] then
+            return Sims2Calendar.PartyRanks[index][2]
+        end
+    end
+    return "Disaster"
+end
+
+function Sims2Calendar.IsPartyController(id)
+    return type(id) == "number" and id > 0 and
+        Sims2Calendar.Try(function() return GetObjectName(id) end) == Sims2Calendar.PartyControllerName
+end
+
+function Sims2Calendar.FindPartyController(quick)
+    local controller = Sims2Calendar.FindController()
+    local id = controller and Sims2Calendar.Try(function()
+        return GetObjectAttribute(controller, Sims2Calendar.ControllerPartyObject)
+    end)
+    if Sims2Calendar.IsPartyController(id) then
+        return id
+    end
+    if quick then
+        return Sims2Calendar.IsPartyController(Sims2Calendar.scannedParty) and Sims2Calendar.scannedParty or nil
+    end
+    Sims2Calendar.scannedParty = nil
+    local ids = Sims2Calendar.Try(function()
+        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.PartyControllerGuid)
+    end)
+    if type(ids) == "table" then
+        for _, found in pairs(ids) do
+            if Sims2Calendar.IsPartyController(found) then
+                Sims2Calendar.scannedParty = found
+                return found
+            end
+        end
+    end
+    return nil
+end
+
+function Sims2Calendar.PartyHostName(id, host)
+    local cache = Sims2Calendar.partyHostCache
+    if cache and cache.id == id and cache.host == host then
+        return cache.name
+    end
+    local sim = type(host) == "number" and host > 0 and Sims2Calendar.ReadSim(host)
+    Sims2Calendar.partyHostCache = { id = id, host = host, name = sim and sim.name }
+    return sim and sim.name
+end
+
+function Sims2Calendar.OngoingParty(quick)
+    local id = Sims2Calendar.FindPartyController(quick)
+    if not id then
+        return nil
+    end
+    local minutes = GetObjectAttribute(id, 0)
+    local score = GetObjectAttribute(id, 8)
+    local kind = GetObjectAttribute(id, 2)
+    local host = GetObjectAttribute(id, 9)
+    local elapsed = GetObjectAttribute(id, 26)
+    return {
+        started = type(elapsed) == "number" and elapsed > 0,
+        minutesLeft = minutes,
+        score = score,
+        rank = Sims2Calendar.PartyRank(score),
+        type = Sims2Calendar.PartyKindEvents[kind],
+        host = host,
+        hostName = Sims2Calendar.PartyHostName(id, host),
+    }
+end
+
+Sims2Calendar.PartyEndingMinutes = 60
+
+function Sims2Calendar.PartyPhase(party)
+    if not party.started then
+        return "Starting"
+    end
+    if type(party.minutesLeft) == "number" and party.minutesLeft <= Sims2Calendar.PartyEndingMinutes then
+        return "Ending"
+    end
+    return "Ongoing"
+end
+
+function Sims2Calendar.PartyStatusText(party)
+    if not party.started then
+        return "Waiting for guests"
+    end
+    return party.rank .. ", " .. Sims2Calendar.TimeLeftText(party.minutesLeft)
+end
+
+function Sims2Calendar.TimeLeftText(minutes)
+    if type(minutes) ~= "number" or minutes < 0 then
+        return ""
+    end
+    return string.format("%d:%02d left", math.floor(minutes / 60), math.mod(minutes, 60))
+end
