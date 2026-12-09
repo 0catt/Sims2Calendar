@@ -1,43 +1,103 @@
 Sims2Calendar = Sims2Calendar or {}
 
-Sims2Calendar.EventTypes = {
-    "House Party",
-    "Wedding",
-    "Golden Anniversary",
-    "Birthday",
-    "Graduation",
-    "Toga Party",
-    "Sports Party",
-    "New Year's Bash",
+Sims2Calendar.PartyKinds = {
+    House = 0,
+    Birthday = 1,
+    Wedding = 2,
+    Anniversary = 3,
+    Sports = 4,
+    NewYear = 100,
 }
 
-Sims2Calendar.EventIcons = { [2] = 2, [3] = 3, [4] = 4 }
-
-Sims2Calendar.FixedEventHours = {
-    [8] = 20,
+Sims2Calendar.GuestTitles = {
+    House = 3,
+    Birthday = 4,
+    Wedding = 5,
+    Anniversary = 6,
+    Graduation = 11,
+    Toga = 12,
+    Sports = 13,
+    NewYear = 15,
 }
+
+local kinds = Sims2Calendar.PartyKinds
+local titles = Sims2Calendar.GuestTitles
+
+Sims2Calendar.Types = {
+    house = { number = 1, name = "House Party", partyKind = kinds.House, gamePartyType = 0, guestTitle = titles.House },
+    wedding = { number = 2, name = "Wedding", icon = 2, hours = { 7, 21 }, partyKind = kinds.Wedding, gamePartyType = 2,
+        guestTitle = titles.Wedding, plannedHostOnly = true },
+    anniversary = { number = 3, name = "Golden Anniversary", shortName = "Anniversary", icon = 3,
+        partyKind = kinds.Anniversary, gamePartyType = 3, guestTitle = titles.Anniversary, plannedHostOnly = true },
+    birthday = { number = 4, name = "Birthday", icon = 4, partyKind = kinds.Birthday, gamePartyType = 1,
+        guestTitle = titles.Birthday },
+    graduation = { number = 5, name = "Graduation", guestTitle = titles.Graduation },
+    toga = { number = 6, name = "Toga Party", guestTitle = titles.Toga },
+    sports = { number = 7, name = "Sports Party", partyKind = kinds.Sports, gamePartyType = 4, guestTitle = titles.Sports },
+    newYear = { number = 8, name = "New Year's Bash", shortName = "New Year's", fixedHour = 20, callHour = 18,
+        latestCallHour = 21, partyKind = kinds.NewYear, guestTitle = titles.NewYear },
+}
+
+Sims2Calendar.DefaultPartyHours = { 8, 23 }
+Sims2Calendar.TypeList = {}
+Sims2Calendar.TypeByGameParty = {}
+
+for key, info in pairs(Sims2Calendar.Types) do
+    info.key = key
+    Sims2Calendar.TypeList[info.number] = info
+    if info.gamePartyType then
+        Sims2Calendar.TypeByGameParty[info.gamePartyType] = info
+    end
+end
+
+function Sims2Calendar.TypeInfo(number)
+    return Sims2Calendar.TypeList[number]
+end
+
+function Sims2Calendar.TypeKey(number)
+    local info = Sims2Calendar.TypeList[number]
+    return info and info.key
+end
+
+function Sims2Calendar.TypeName(number)
+    local info = Sims2Calendar.TypeList[number]
+    return info and info.name or "event"
+end
+
+function Sims2Calendar.TypeCount()
+    return table.getn(Sims2Calendar.TypeList)
+end
+
+function Sims2Calendar.PartyKind(eventType)
+    local info = Sims2Calendar.TypeInfo(eventType)
+    return info and info.partyKind
+end
+
+function Sims2Calendar.HoursFor(eventType)
+    local info = Sims2Calendar.TypeInfo(eventType)
+    return info and info.hours or Sims2Calendar.DefaultPartyHours
+end
+
+function Sims2Calendar.FixedHourFor(eventType)
+    local info = Sims2Calendar.TypeInfo(eventType)
+    return info and info.fixedHour
+end
+
+function Sims2Calendar.EarliestHourFor(eventType)
+    return Sims2Calendar.HoursFor(eventType)[1]
+end
+
+function Sims2Calendar.LatestHourFor(eventType)
+    local latest = Sims2Calendar.HoursFor(eventType)[2]
+    local agingHour = Sims2Calendar.GetAgingHour()
+    if Sims2Calendar.TypeKey(eventType) == "birthday" and agingHour > 0 then
+        latest = math.min(latest, agingHour - 1)
+    end
+    return latest
+end
 
 Sims2Calendar.EventTableId = 51742
 Sims2Calendar.EventTableName = "Sims2Calendar Events"
-
-function Sims2Calendar.Split(text, separator)
-    local parts = {}
-    for part in string.gfind(text .. separator, "(.-)" .. separator) do
-        parts[table.getn(parts) + 1] = part
-    end
-    return parts
-end
-
-function Sims2Calendar.NumberField(text)
-    local numbers = {}
-    for part in string.gfind(text or "", "([^,]+)") do
-        local number = tonumber(part)
-        if number then
-            numbers[table.getn(numbers) + 1] = number
-        end
-    end
-    return numbers
-end
 
 function Sims2Calendar.EventTable(nid, create)
     local data = NeighborDataTable.new(nid)
@@ -143,7 +203,7 @@ function Sims2Calendar.EventsOnDay(events, family, dayNumber)
 end
 
 function Sims2Calendar.EventName(event)
-    return Sims2Calendar.EventTypes[event.type] or "Event"
+    return Sims2Calendar.TypeName(event.type)
 end
 
 function Sims2Calendar.EventLabel(event)

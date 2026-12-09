@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<package type="2">
+    <packedfile path=".\" name="x100f-weddingparty.simpe">
+        <type>
+            <number>1112031574</number>
+        </type>
+        <classid>0</classid>
+        <group>2133166524</group>
+        <instance>4111</instance>
+    </packedfile>
+</package>

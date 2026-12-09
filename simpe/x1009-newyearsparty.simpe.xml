@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<package type="2">
+    <packedfile path=".\" name="x1009-newyearsparty.simpe">
+        <type>
+            <number>1112031574</number>
+        </type>
+        <classid>0</classid>
+        <group>2137091476</group>
+        <instance>4105</instance>
+    </packedfile>
+</package>

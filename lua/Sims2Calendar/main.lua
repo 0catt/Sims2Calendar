@@ -1,0 +1,131 @@
+Sims2Calendar = Sims2Calendar or {}
+
+function Sims2Calendar.OpenFromGame()
+    Sims2Calendar.Run(function()
+        local problem = Sims2Calendar.LotProblem()
+        if problem then
+            Sims2Calendar.Notify(problem)
+            return
+        end
+        Sims2Calendar.OpenCalendar()
+    end)
+end
+
+RegisterCheat("calendar", "calendar: Opens the Sims2Calendar window.", function()
+    Sims2Calendar.OpenFromGame()
+end)
+
+Sims2Calendar.CalendarKey = 77
+Sims2Calendar.ControlKey = 17
+
+function Sims2Calendar.KeyHeld(code)
+    local held = KBM_GetKey(code)
+    return held == true or (type(held) == "number" and held ~= 0), held
+end
+
+function Sims2Calendar.CheckHotkey()
+    if not KBM_GetKey then
+        return
+    end
+    local ok, keyDown, held = pcall(Sims2Calendar.KeyHeld, Sims2Calendar.CalendarKey)
+    local controlOk, controlDown = pcall(Sims2Calendar.KeyHeld, Sims2Calendar.ControlKey)
+    if not ok or not controlOk then
+        if not Sims2Calendar.hotkeyFailed then
+            Sims2Calendar.hotkeyFailed = true
+            Sims2Calendar.Log("hotkey: KBM_GetKey failed: " .. tostring(ok and controlDown or keyDown))
+        end
+        return
+    end
+    local down = keyDown and controlDown
+    local pressed = down and not Sims2Calendar.hotkeyHeld
+    Sims2Calendar.hotkeyHeld = down
+    if not pressed then
+        return
+    end
+    if not Sims2Calendar.hotkeySeen then
+        Sims2Calendar.hotkeySeen = true
+        Sims2Calendar.Log("hotkey: KBM_GetKey(" .. Sims2Calendar.CalendarKey .. ") returned " .. tostring(held))
+    end
+    local live = Sims2Calendar.liveCalendar
+    if live then
+        Sims2Calendar.liveCalendar = nil
+        pcall(Sims2UI.Close, live.window)
+        return
+    end
+    Sims2Calendar.OpenFromGame()
+end
+
+if not Sims2Calendar.hotkeyCallback then
+    Sims2Calendar.hotkeyCallback = true
+    AddGameCallback(Delegates.OnFrameUpdate, function()
+        pcall(Sims2Calendar.CheckHotkey)
+    end, 0)
+end
+
+if not Sims2Calendar.scheduleCallbacks then
+    Sims2Calendar.scheduleCallbacks = true
+    AddGameCallback(Delegates.OnLotLoaded, function()
+        Sims2Calendar.leftLot = false
+        Sims2Calendar.ForgetLot()
+        local ok, problem = pcall(Sims2Calendar.LotProblem)
+        if not ok or problem then
+            return
+        end
+        Sims2Calendar.loadedLot = Sims2Calendar.Global("Current House")
+        Sims2Calendar.SafeSync()
+    end, 0)
+    if Delegates.OnNeighborhoodLoaded then
+        AddGameCallback(Delegates.OnNeighborhoodLoaded, function()
+            Sims2Calendar.leftLot = true
+            Sims2Calendar.ForgetLot()
+            Sims2Calendar.guestPick = nil
+            Sims2Calendar.partyStart = nil
+        end, 0)
+    end
+    AddGameCallback(Delegates.OnFrameUpdate, function()
+        local ok, problem = pcall(Sims2Calendar.CheckStarted)
+        if not ok then
+            Sims2Calendar.Log("schedule check failed: " .. tostring(problem))
+        end
+        ok, problem = pcall(Sims2Calendar.TickCalendar)
+        if not ok then
+            Sims2Calendar.liveCalendar = nil
+            Sims2Calendar.Log("calendar update failed: " .. tostring(problem))
+        end
+    end, 0)
+end
+
+Sims2Calendar.Icon = "Sims2Calendar/assets/calendar.png"
+Sims2Calendar.SettingsId = "sims2calendar"
+Sims2UIBarQueue = Sims2UIBarQueue or {}
+
+table.insert(Sims2UIBarQueue, {
+    id = "calendar",
+    image = Sims2Calendar.Icon,
+    tip = "Calendar (Ctrl+M)",
+    order = 10,
+    onClick = function()
+        Sims2Calendar.OpenFromGame()
+    end,
+})
+
+Sims2UISettingsQueue = Sims2UISettingsQueue or {}
+
+table.insert(Sims2UISettingsQueue, {
+    id = Sims2Calendar.SettingsId,
+    title = "Sims2Calendar",
+    icon = Sims2Calendar.Icon,
+    iconWidth = 30,
+    iconHeight = 30,
+    controls = function(L, width)
+        return Sims2Calendar.SettingsControls(L, width)
+    end,
+    save = function(window)
+        Sims2Calendar.SaveSettings(window)
+    end,
+    handlers = {
+        OnOpen = function(window)
+            Sims2Calendar.ShowSettings(window)
+        end,
+    },
+})

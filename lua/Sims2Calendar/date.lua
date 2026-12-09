@@ -1,35 +1,11 @@
 Sims2Calendar = Sims2Calendar or {}
-
 Sims2Calendar.SeasonNames = { [0] = "Spring", [1] = "Summer", [2] = "Fall", [3] = "Winter" }
 Sims2Calendar.WeekdayNames = { [0] = "Monday", [1] = "Tuesday", [2] = "Wednesday", [3] = "Thursday", [4] = "Friday", [5] = "Saturday", [6] = "Sunday" }
-
 Sims2Calendar.SeasonCount = 4
 Sims2Calendar.WeekLength = 7
 Sims2Calendar.DefaultSeasonLength = 7
-
 Sims2Calendar.ClimateGuid = tonumber("322E8B61", 16)
 Sims2Calendar.SeasonLengthsConstant = tonumber("1016", 16)
-
-function Sims2Calendar.Wrap(value, modulus)
-    local result = math.mod(value, modulus)
-    if result < 0 then
-        result = result + modulus
-    end
-    return result
-end
-
-function Sims2Calendar.Global(name)
-    return GetSimulatorGlobal(SimulatorGlobal[name])
-end
-
-function Sims2Calendar.CallMethod(object, name)
-    local method = object[name]
-    local ok, value = pcall(method, object)
-    if ok then
-        return value
-    end
-    return method()
-end
 
 function Sims2Calendar.ReadSeasonLength(guid, season)
     local ok, value = pcall(GetConstantWithGuid, guid, Sims2Calendar.SeasonLengthsConstant, season)
@@ -138,7 +114,7 @@ function Sims2Calendar.GetToday()
 
     today.storedDay = Sims2Calendar.ClimateStoredDay()
     today.pending = false
-    if today.storedDay and today.storedDay ~= Sims2Calendar.Global("Day of Month") and not today.held then
+    if today.storedDay and today.storedDay ~= 0 and today.storedDay ~= Sims2Calendar.Global("Day of Month") and not today.held then
         today.pending = true
         today.daysLeft = today.daysLeft - 1
         if today.daysLeft <= 0 then

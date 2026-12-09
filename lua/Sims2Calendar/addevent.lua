@@ -1,23 +1,7 @@
 Sims2Calendar = Sims2Calendar or {}
-
-Sims2Calendar.DefaultEventHour = 18
+Sims2Calendar.DefaultEventHour = 9
 Sims2Calendar.EarliestEventHour = 7
 Sims2Calendar.LatestEventHour = 23
-Sims2Calendar.BirthdayType = 4
-Sims2Calendar.PartyHours = { 8, 23 }
-Sims2Calendar.EventHours = { [2] = { 7, 21 } }
-
-function Sims2Calendar.EarliestHourFor(eventType)
-    return (Sims2Calendar.EventHours[eventType] or Sims2Calendar.PartyHours)[1]
-end
-
-function Sims2Calendar.LatestHourFor(eventType)
-    local latest = (Sims2Calendar.EventHours[eventType] or Sims2Calendar.PartyHours)[2]
-    if eventType == Sims2Calendar.BirthdayType and Sims2Calendar.AgingHour and Sims2Calendar.AgingHour > 0 then
-        latest = math.min(latest, Sims2Calendar.AgingHour - 1)
-    end
-    return latest
-end
 
 function Sims2Calendar.ChooseType(sim, current, context)
     if current and Sims2Calendar.CanHost(sim, current, context) then
@@ -27,9 +11,9 @@ function Sims2Calendar.ChooseType(sim, current, context)
 end
 
 function Sims2Calendar.EventSummary(choice, host, context)
-    local text = Sims2Calendar.EventTypes[choice.type] .. " at " .. Sims2Calendar.HourText(choice.hour) ..
+    local text = Sims2Calendar.TypeName(choice.type) .. " at " .. Sims2Calendar.HourText(choice.hour) ..
         ", thrown by " .. host.name
-    if choice.type == Sims2Calendar.BirthdayType then
+    if Sims2Calendar.TypeKey(choice.type) == "birthday" then
         local names = {}
         local birthdays = Sims2Calendar.BirthdaySims(context)
         for index = 1, table.getn(birthdays) do
@@ -51,7 +35,7 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
         view:Text("summary", host.name .. " can't throw any of these events.")
     end
     view:Text("hour", Sims2Calendar.HourText(choice.hour))
-    local fixed = choice.type and Sims2Calendar.FixedEventHours[choice.type]
+    local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
     view:Show("earlier", not fixed)
     view:Show("later", not fixed)
 
@@ -61,11 +45,26 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     end
 
     local allowed = Sims2Calendar.HostTypes(host, context)
-    view:Text("type", choice.type and Sims2Calendar.EventTypes[choice.type] or "")
+    view:Text("type", choice.type and Sims2Calendar.TypeName(choice.type) or "")
     view:Show("previousType", table.getn(allowed) > 1)
     view:Show("nextType", table.getn(allowed) > 1)
     view:Show("save", choice.type ~= nil)
     return view
+end
+
+function Sims2Calendar.PauseGame()
+    local read, value = pcall(GetSimulatorGlobal, SimulatorGlobal.Paused)
+    if not read or value ~= 0 then
+        return false
+    end
+    local set = pcall(SetSimulatorGlobal, SimulatorGlobal.Paused, 1)
+    return set
+end
+
+function Sims2Calendar.ResumeGame(paused)
+    if paused then
+        pcall(SetSimulatorGlobal, SimulatorGlobal.Paused, 0)
+    end
 end
 
 function Sims2Calendar.AddEventFlow(today, day, firstHour)
@@ -84,7 +83,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
         hour = freeHour,
     }
     local function ApplyFixedHour()
-        local fixed = choice.type and Sims2Calendar.FixedEventHours[choice.type]
+        local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
         if fixed then
             choice.hour = fixed
         elseif choice.fixed then
@@ -124,6 +123,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
     for index = 1, table.getn(sims) do
         hostNames[index] = sims[index].name
     end
+    local paused = Sims2Calendar.PauseGame()
     local ok, problem = Sims2UI.Open(Sims2Calendar.BuildAddEventLayout(hostNames), {
         OnOpen = function(window)
             local missing = ShowThumbnails(window)
@@ -157,7 +157,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
             elseif control == "save" and choice.type then
                 local sim = sims[choice.host]
                 local celebrant = nil
-                if choice.type == Sims2Calendar.BirthdayType then
+                if Sims2Calendar.TypeKey(choice.type) == "birthday" then
                     celebrant = Sims2Calendar.BirthdaySims(context)[1]
                 end
                 local event = {
@@ -180,6 +180,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
             Refresh(window)
         end,
     })
+    Sims2Calendar.ResumeGame(paused)
     if not ok then
         Sims2Calendar.Notify("the Add Event window could not open: " .. tostring(problem))
     end

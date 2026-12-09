@@ -1,5 +1,4 @@
 Sims2Calendar = Sims2Calendar or {}
-
 Sims2Calendar.MaxHosts = 8
 
 Sims2Calendar.Ages = {
@@ -21,25 +20,22 @@ Sims2Calendar.UniversityNeighborhood = 2
 Sims2Calendar.FraternityZoning = 3
 Sims2Calendar.DormZoning = 2
 Sims2Calendar.ResidentialZoning = 0
-Sims2Calendar.AgingHour = 18
+Sims2Calendar.AgeControllerGuid = tonumber("2C085A2B", 16)
+Sims2Calendar.AgeTuningTable = tonumber("1000", 16)
+Sims2Calendar.AgeProcessHourEntry = 12
+Sims2Calendar.DefaultAgingHour = 18
+Sims2Calendar.AgingHourOffset = 0
 
-function Sims2Calendar.Try(...)
-    local attempts = arg
-    for index = 1, table.getn(attempts) do
-        local ok, value = pcall(attempts[index])
-        if ok and value ~= nil then
-            return value
+function Sims2Calendar.GetAgingHour()
+    if not Sims2Calendar.agingHour then
+        local ok, value = pcall(GetConstantWithGuid, Sims2Calendar.AgeControllerGuid, Sims2Calendar.AgeTuningTable,
+            Sims2Calendar.AgeProcessHourEntry)
+        if not ok or type(value) ~= "number" then
+            value = Sims2Calendar.DefaultAgingHour
         end
+        Sims2Calendar.agingHour = math.mod(value + Sims2Calendar.AgingHourOffset, 24)
     end
-    return nil
-end
-
-function Sims2Calendar.FlagSet(value, flag)
-    if type(value) ~= "number" then
-        return false
-    end
-    local bit = 2 ^ (flag - 1)
-    return math.mod(math.floor(value / bit), 2) == 1
+    return Sims2Calendar.agingHour
 end
 
 function Sims2Calendar.ShortName(name)
@@ -48,19 +44,6 @@ function Sims2Calendar.ShortName(name)
     end
     local _, _, short = string.find(name, " %- ([^%-]+)$")
     return short or name
-end
-
-function Sims2Calendar.NumberList(values)
-    local list = {}
-    if type(values) == "table" then
-        for _, value in pairs(values) do
-            if type(value) == "number" then
-                list[table.getn(list) + 1] = value
-            end
-        end
-    end
-    table.sort(list)
-    return list
 end
 
 function Sims2Calendar.FamilyMembers(family)
@@ -81,7 +64,14 @@ function Sims2Calendar.AllNeighborIds()
         function() return ObjectManager.getNeighborIds(GlobalObjManager) end))
 end
 
-Sims2Calendar.LiveFields = { ["Age Days Left"] = true }
+Sims2Calendar.LiveFields = {
+    ["Age Days Left"] = true,
+    ["Job Promotion Level"] = true,
+    ["Job Object GUID1"] = true,
+    ["Job Object GUID2"] = true,
+    ["School Object GUID 1"] = true,
+    ["School Object GUID 2"] = true,
+}
 
 function Sims2Calendar.LivePersonField(nid, index)
     local value = GetPersonData(Neighbor.new(nid):GetObjectID(), index)
@@ -205,7 +195,7 @@ function Sims2Calendar.HasBirthdayOn(sim, day, today)
         return false
     end
     local daysLeft = sim.ageDaysLeft
-    local agingHour = Sims2Calendar.AgingHour
+    local agingHour = Sims2Calendar.GetAgingHour()
     if agingHour == 0 then
         agingHour = 24
     end
@@ -234,52 +224,55 @@ function Sims2Calendar.InUniversity(context)
 end
 
 Sims2Calendar.HostRules = {
-    function(sim, context)
+    house = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
     end,
-    function(sim, context)
+    wedding = function(sim, context)
         return not Sims2Calendar.InUniversity(context) and Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and
             Sims2Calendar.PartnerWith(sim.nid, Sims2Calendar.RelationshipFlags.engaged) ~= nil
     end,
-    function(sim, context)
+    anniversary = function(sim, context)
         if not Sims2Calendar.IsElder(sim) then
             return false
         end
         local partner = Sims2Calendar.PartnerWith(sim.nid, Sims2Calendar.RelationshipFlags.married)
         return partner ~= nil and Sims2Calendar.PersonField(partner, "Person Age") == Sims2Calendar.Ages.elder
     end,
-    function(sim, context)
+    birthday = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and table.getn(Sims2Calendar.BirthdaySims(context)) > 0
     end,
-    function(sim, context)
+    graduation = function(sim, context)
         return Sims2Calendar.InUniversity(context) and Sims2Calendar.IsYoungAdult(sim) and
             Sims2Calendar.FlagSet(sim.semesterFlags, Sims2Calendar.GraduatedFlag)
     end,
-    function(sim, context)
+    toga = function(sim, context)
         return context.zoning == Sims2Calendar.FraternityZoning
     end,
-    function(sim, context)
+    sports = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
     end,
-    function(sim, context)
+    newYear = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and
             context.zoning ~= Sims2Calendar.DormZoning and context.zoning ~= Sims2Calendar.FraternityZoning
     end,
 }
 
 function Sims2Calendar.FixedHourFits(typeIndex, context)
-    local fixed = Sims2Calendar.FixedEventHours[typeIndex]
+    local fixed = Sims2Calendar.FixedHourFor(typeIndex)
     if fixed then
         return not context.firstHour or fixed >= context.firstHour
     end
-    if context.firstHour and Sims2Calendar.LatestHourFor then
+    if context.firstHour then
         return math.max(context.firstHour, Sims2Calendar.EarliestHourFor(typeIndex)) <= Sims2Calendar.LatestHourFor(typeIndex)
     end
     return true
 end
 
 function Sims2Calendar.CanHost(sim, typeIndex, context)
-    local rule = Sims2Calendar.HostRules[typeIndex]
+    local rule = Sims2Calendar.HostRules[Sims2Calendar.TypeKey(typeIndex) or ""]
+    if Sims2Calendar.PartyKind(typeIndex) == nil then
+        return false
+    end
     if not sim or not rule or not Sims2Calendar.FixedHourFits(typeIndex, context) then
         return false
     end
@@ -289,8 +282,9 @@ end
 
 function Sims2Calendar.HostTypes(sim, context)
     local allowed = {}
-    for index = 1, table.getn(Sims2Calendar.EventTypes) do
-        if Sims2Calendar.CanHost(sim, index, context) then
+    for index = 1, Sims2Calendar.TypeCount() do
+        local offered = Sims2Calendar.TypeKey(index) ~= "newYear" or Sims2Calendar.NewYearAllowed()
+        if offered and Sims2Calendar.CanHost(sim, index, context) then
             allowed[table.getn(allowed) + 1] = index
         end
     end
@@ -304,36 +298,6 @@ function Sims2Calendar.FirstHost(context)
         end
     end
     return nil
-end
-
-function Sims2Calendar.DescribeHousehold(today)
-    local sims = Sims2Calendar.HouseholdSims(today)
-    if Sims2Calendar.DumpPersonData then
-        local dumped, problem = pcall(Sims2Calendar.DumpPersonData, sims)
-        if not dumped then
-            Sims2Calendar.Notify("could not write persondata.txt: " .. tostring(problem))
-        end
-    end
-    local context = Sims2Calendar.NewHostContext(today, Sims2Calendar.DayAt(today, 0), sims)
-    local lot = Sims2Calendar.Global("Current House")
-    local parts = { "lot " .. tostring(lot) .. ", zoning " .. tostring(context.zoning) .. ", apartment " ..
-        tostring(Sims2Calendar.IsApartment(lot)) .. ", neighborhood type " .. tostring(context.neighborhoodType) }
-    for index = 1, table.getn(sims) do
-        local sim = sims[index]
-        local types = Sims2Calendar.HostTypes(sim, context)
-        local names = {}
-        for typeIndex = 1, table.getn(types) do
-            names[typeIndex] = Sims2Calendar.EventTypes[types[typeIndex]]
-        end
-        parts[table.getn(parts) + 1] = sim.name .. " (age " .. tostring(sim.age) .. ", young adult " ..
-            tostring(sim.youngAdult) .. ", days to birthday " .. tostring(sim.ageDaysLeft) .. " (stored " ..
-                tostring(Sims2Calendar.Try(function() return GetNeighborPersonData(sim.nid, PersonData["Age Days Left"]) end)) .. ")): " ..
-            (table.getn(names) > 0 and table.concat(names, ", ") or "none")
-    end
-    if table.getn(sims) == 0 then
-        return "no household Sims found for family " .. tostring(today.family)
-    end
-    return table.concat(parts, "; ")
 end
 
 function Sims2Calendar.IsApartment(lot)
