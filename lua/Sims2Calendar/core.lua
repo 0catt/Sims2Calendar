@@ -1,5 +1,6 @@
 Sims2Calendar = Sims2Calendar or {}
 
+
 function Sims2Calendar.MissingFile()
     if not Sims2UI or not Sims2UI.Layout or not Sims2UI.Available() then
         return "Sims2UIFramework"
@@ -15,6 +16,7 @@ function Sims2Calendar.MissingFile()
         { "layout.lua", Sims2Calendar.BuildCalendarLayout },
         { "view.lua", Sims2Calendar.OpenCalendar },
         { "addevent.lua", Sims2Calendar.AddEventFlow },
+        { "seasonscript.lua", Sims2Calendar.AlignSeasonsNow },
     }
     for index = 1, table.getn(needed) do
         if not needed[index][2] then
@@ -36,7 +38,7 @@ function Sims2Calendar.Log(message)
     end)
 end
 
-function Sims2Calendar.Notify(message)
+function Sims2Calendar.Notify(message) -- to fire game notifications
     Sims2Calendar.Log(message)
     Sims2UI.Notify("Sims2Calendar: " .. message)
 end
@@ -45,7 +47,7 @@ function Sims2Calendar.Run(action)
     local missing = Sims2Calendar.MissingFile()
     if missing then
         if missing == "Sims2UIFramework" then
-            Sims2Calendar.Notify("Sims2UIFramework is not installed or did not load. The calendar needs it.")
+            Sims2Calendar.Notify("Sims2UIFramework is not installed or did not load")
         else
             Sims2Calendar.Notify(missing .. " did not load. Check Lua\\Sims2Calendar for errors.")
         end

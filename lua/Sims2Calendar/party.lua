@@ -32,8 +32,16 @@ function Sims2Calendar.CallHour(event)
     return info and info.callHour or event.hour
 end
 
+function Sims2Calendar.CallMinute(event)
+    local info = Sims2Calendar.TypeInfo(event.type)
+    if info and info.callHour then
+        return 0
+    end
+    return event.minute or 0
+end
+
 function Sims2Calendar.EventStart(event)
-    return event.dayNumber * 1440 + Sims2Calendar.CallHour(event) * 60
+    return event.dayNumber * 1440 + Sims2Calendar.CallHour(event) * 60 + Sims2Calendar.CallMinute(event)
 end
 
 function Sims2Calendar.EventDeadline(event)
@@ -108,10 +116,13 @@ function Sims2Calendar.Arm(controller, event)
     SetObjectAttribute(controller, Sims2Calendar.Attr.Month, month)
     SetObjectAttribute(controller, Sims2Calendar.Attr.Day, day)
     SetObjectAttribute(controller, Sims2Calendar.Attr.Hour, Sims2Calendar.CallHour(event))
-    SetObjectAttribute(controller, Sims2Calendar.Attr.Armed, 1)
+    if Sims2Calendar.CallMinute(event) == 0 then
+        SetObjectAttribute(controller, Sims2Calendar.Attr.Armed, 1)
+    end
     Sims2Calendar.armedEvent = event
     Sims2Calendar.Log("armed " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) ..
-        " for " .. year .. "-" .. month .. "-" .. day .. " " .. Sims2Calendar.CallHour(event) .. ":00")
+        " for " .. year .. "-" .. month .. "-" .. day .. " " ..
+        Sims2Calendar.HourText(Sims2Calendar.CallHour(event), Sims2Calendar.CallMinute(event)))
 end
 
 function Sims2Calendar.Disarm(controller)
@@ -180,7 +191,7 @@ function Sims2Calendar.TryPending(controller, today, now)
     local event = pending.event
     if now >= pending.deadline or (pending.presentSince and now > pending.presentSince + Sims2Calendar.GiveUpMinutes) then
         Sims2Calendar.FinishPending(today, tostring(event.hostName) .. " couldn't start the " ..
-            Sims2Calendar.EventName(event) .. " planned for " .. Sims2Calendar.HourText(event.hour) ..
+            Sims2Calendar.EventName(event) .. " planned for " .. Sims2Calendar.HourText(event.hour, event.minute) ..
             ", so it was cancelled.")
         return true
     end
@@ -271,17 +282,30 @@ function Sims2Calendar.Sync()
     local pending = Sims2Calendar.pending
     local events = Sims2Calendar.LoadEvents(today)
     local nextEvent = nil
+    local apartment = nil
     for index = 1, table.getn(events) do
         local event = events[index]
         local start = Sims2Calendar.EventStart(event)
         local supported = Sims2Calendar.PartyKind(event.type) ~= nil
+        local wrongLot = false
+        if (Sims2Calendar.TypeInfo(event.type) or {}).apartmentOnly then
+            if apartment == nil then
+                apartment = Sims2Calendar.IsApartment(lot)
+            end
+            wrongLot = not apartment
+        end
         if pending and pending.event.dayNumber == event.dayNumber then
             pending.event = event
+        elseif wrongLot and now >= start then
+            Sims2Calendar.RemoveEvent(today, event.dayNumber)
+            Sims2Calendar.Notify("the " .. Sims2Calendar.EventName(event) .. " planned by " ..
+                tostring(event.hostName) .. " was skipped because the household doesn't live in an apartment anymore.")
+        elseif wrongLot then
         elseif now >= Sims2Calendar.EventDeadline(event) or (not supported and now >= start) then
             Sims2Calendar.RemoveEvent(today, event.dayNumber)
             if supported then
                 Sims2Calendar.Notify("the " .. Sims2Calendar.EventName(event) .. " planned by " ..
-                    tostring(event.hostName) .. " for " .. Sims2Calendar.HourText(event.hour) .. " was missed.")
+                    tostring(event.hostName) .. " for " .. Sims2Calendar.HourText(event.hour, event.minute) .. " was missed.")
             else
                 Sims2Calendar.Notify("the calendar can't start a " .. Sims2Calendar.EventName(event) ..
                     " yet, so the one planned by " .. tostring(event.hostName) .. " was skipped.")
@@ -313,6 +337,19 @@ function Sims2Calendar.Sync()
     end
 end
 
+function Sims2Calendar.RemoveIdleController()
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.pending or Sims2Calendar.armedEvent then
+        return
+    end
+    if Sims2Calendar.LotProblem() then
+        return
+    end
+    local controller = Sims2Calendar.FindController()
+    if controller then
+        Sims2Calendar.RemoveController(controller)
+    end
+end
+
 function Sims2Calendar.SafeSync()
     local ok, problem = pcall(Sims2Calendar.Sync)
     if not ok then
@@ -326,7 +363,7 @@ function Sims2Calendar.RemindEvent(event, now, start)
     if now < start - Sims2Calendar.ReminderMinutes or now >= start then
         return
     end
-    local key = tostring(event.family) .. ":" .. tostring(event.dayNumber) .. ":" .. tostring(event.hour) .. ":" .. tostring(event.type)
+    local key = tostring(event.family) .. ":" .. tostring(event.dayNumber) .. ":" .. tostring(event.hour) .. ":" .. tostring(event.minute) .. ":" .. tostring(event.type)
     if Sims2Calendar.remindedEvent == key then
         return
     end
@@ -401,6 +438,10 @@ function Sims2Calendar.CheckStarted()
         local start = Sims2Calendar.EventStart(armed)
         if now >= start - Sims2Calendar.HostRefreshMinutes then
             SetObjectAttribute(controller, Sims2Calendar.Attr.Host, Sims2Calendar.HostObject(armed) or 0)
+        end
+        if now >= start and Sims2Calendar.CallMinute(armed) > 0 then
+            Sims2Calendar.SafeSync()
+            return
         end
         Sims2Calendar.RemindEvent(armed, now, start)
         return

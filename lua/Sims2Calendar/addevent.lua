@@ -11,7 +11,7 @@ function Sims2Calendar.ChooseType(sim, current, context)
 end
 
 function Sims2Calendar.EventSummary(choice, host, context)
-    local text = Sims2Calendar.TypeName(choice.type) .. " at " .. Sims2Calendar.HourText(choice.hour) ..
+    local text = Sims2Calendar.TypeName(choice.type) .. " at " .. Sims2Calendar.HourText(choice.hour, choice.minute) ..
         ", thrown by " .. host.name
     if Sims2Calendar.TypeKey(choice.type) == "birthday" then
         local names = {}
@@ -19,11 +19,18 @@ function Sims2Calendar.EventSummary(choice, host, context)
         for index = 1, table.getn(birthdays) do
             names[index] = birthdays[index].name
         end
-        text = text .. " for " .. table.concat(names, " and ")
+        local count = table.getn(names)
+        local last = table.remove(names)
+        if count > 1 then
+            text = text .. " for " .. table.concat(names, ", ") .. " and " .. last
+        elseif last then
+            text = text .. " for " .. last
+        end
     end
     return text
 end
 
+-- Build the Add event window
 function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     local view = Sims2Calendar.NewView()
     local host = sims[choice.host]
@@ -34,10 +41,18 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     else
         view:Text("summary", host.name .. " can't throw any of these events.")
     end
-    view:Text("hour", Sims2Calendar.HourText(choice.hour))
     local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
-    view:Show("earlier", not fixed)
-    view:Show("later", not fixed)
+    view:Number("eventHour", choice.hour)
+    view:Number("eventMinute", choice.minute)
+    local controls = { "eventHour", "eventHourFrame", "eventHourUp", "eventHourDown", "eventMinute",
+        "eventMinuteFrame", "eventMinuteUp", "eventMinuteDown", "timeColon" }
+    for index = 1, table.getn(controls) do
+        view:Show(controls[index], not fixed)
+    end
+    view:Show("fixedTime", fixed and true or false)
+    if fixed then
+        view:Text("fixedTime", Sims2Calendar.HourText(choice.hour, choice.minute))
+    end
 
     for index = 1, table.getn(sims) do
         view:Show("hostCard_" .. index, index ~= choice.host)
@@ -53,27 +68,38 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
 end
 
 function Sims2Calendar.PauseGame()
-    local read, value = pcall(GetSimulatorGlobal, SimulatorGlobal.Paused)
+    local read, value = pcall(GetSimulatorGlobal, SimulatorGlobal.Paused) -- GetSimulatorGlobal and SimulatorGlobal are existing ts2 lua functions
     if not read or value ~= 0 then
         return false
     end
-    local set = pcall(SetSimulatorGlobal, SimulatorGlobal.Paused, 1)
-    return set
+    local set, done = pcall(Sims2UI.SetPaused, true)
+    return set and done
 end
 
 function Sims2Calendar.ResumeGame(paused)
     if paused then
-        pcall(SetSimulatorGlobal, SimulatorGlobal.Paused, 0)
+        pcall(Sims2UI.SetPaused, false)
     end
 end
 
+
+--add event window flow
 function Sims2Calendar.AddEventFlow(today, day, firstHour)
-    local sims = Sims2Calendar.HouseholdSims(today)
+    local sims = {}
+    local simTemp = Sims2Calendar.HouseholdSims(today)
+
+    --only teens and up can schedule parties lol
+    for index = 1, table.getn(simTemp) do
+        if Sims2Calendar.IsAtLeast(simTemp[index], Sims2Calendar.Ages.teen) then 
+            table.insert(sims, simTemp[index])
+        end
+    end
+
     if table.getn(sims) == 0 then
-        Sims2Calendar.Notify("no Sims were found in this household, so no event can be planned.")
+        Sims2Calendar.Notify("no Sims were found in this household")
         return false
     end
-    local context = Sims2Calendar.NewHostContext(today, day, sims)
+    local context = Sims2Calendar.NewHostContext(today, day, sims, simTemp)
     context.firstHour = firstHour
     local freeHour = math.max(Sims2Calendar.DefaultEventHour, firstHour)
     local host = Sims2Calendar.FirstHost(context) or 1
@@ -81,36 +107,55 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
         host = host,
         type = Sims2Calendar.ChooseType(sims[host], 1, context),
         hour = freeHour,
+        minute = 0,
     }
-    local function ApplyFixedHour()
+    local freeMinute = 0
+    local function ApplyFixedHour() -- handles parties with a fixed hour, stuff like New Years Bash
         local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
         if fixed then
             choice.hour = fixed
+            choice.minute = 0
+            Sims2UI.SetNumberRange("eventHour", fixed, fixed)
+            Sims2UI.SetNumberRange("eventMinute", 0, 0)
         elseif choice.fixed then
             choice.hour = freeHour
+            choice.minute = freeMinute
         end
         choice.fixed = fixed
         if not fixed then
             local earliest = math.max(firstHour, Sims2Calendar.EarliestHourFor(choice.type))
-            choice.hour = math.min(math.max(choice.hour, earliest), Sims2Calendar.LatestHourFor(choice.type))
+            local latest = Sims2Calendar.LatestHourFor(choice.type)
+            choice.hour = math.min(math.max(choice.hour, earliest), latest)
+            choice.minute = math.min(math.max(choice.minute, 0), 59)
+            Sims2UI.SetNumberRange("eventHour", earliest, latest)
+            Sims2UI.SetNumberRange("eventMinute", 0, 59)
         end
     end
-    ApplyFixedHour()
+    local function ReadTime(window)
+        if choice.fixed then
+            return
+        end
+        choice.hour = Sims2UI.GetNumber(window, "eventHour")
+        choice.minute = Sims2UI.GetNumber(window, "eventMinute")
+        freeHour = choice.hour
+        freeMinute = choice.minute
+    end
+    ApplyFixedHour() 
     local saved = false
     local thumbnails = {}
     local function ShowThumbnails(window)
         local missing = nil
         for index = 1, table.getn(sims) do
-            if not thumbnails[index] then
-                local shown, problem = false, "no GUID for this Sim"
-                if sims[index].guid then
-                    shown, problem = Sims2UI.SetSimThumbnail(window, "hostThumbnail_" .. index, sims[index].guid)
+                if not thumbnails[index] then
+                    local shown, problem = false, "no GUID for this Sim"
+                    if sims[index].guid then
+                        shown, problem = Sims2UI.SetSimThumbnail(window, "hostThumbnail_" .. index, sims[index].guid)
+                    end
+                    thumbnails[index] = shown
+                    if not shown and not missing then
+                        missing = sims[index].name .. ": " .. tostring(problem or "no thumbnail")
+                    end
                 end
-                thumbnails[index] = shown
-                if not shown and not missing then
-                    missing = sims[index].name .. ": " .. tostring(problem or "no thumbnail")
-                end
-            end
         end
         return missing
     end
@@ -130,7 +175,15 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
             if missing then
                 Sims2Calendar.Notify("could not show a Sim's thumbnail. " .. missing)
             end
+            ApplyFixedHour()
             Sims2Calendar.BuildAddEventView(day, sims, choice, context):Apply(window)
+        end,
+        OnChange = function(window, control)
+            if control == "eventHour" or control == "eventMinute" then
+                ReadTime(window)
+                ApplyFixedHour()
+                Refresh(window)
+            end
         end,
         OnClick = function(window, control)
             local _, _, hostIndex = string.find(tostring(control), "^host_(%d+)$")
@@ -148,27 +201,30 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
             elseif hostIndex then
                 choice.host = tonumber(hostIndex)
                 choice.type = Sims2Calendar.ChooseType(sims[choice.host], choice.type, context)
-            elseif control == "earlier" and not choice.fixed then
-                choice.hour = math.max(firstHour, Sims2Calendar.EarliestHourFor(choice.type), choice.hour - 1)
-                freeHour = choice.hour
-            elseif control == "later" and not choice.fixed then
-                choice.hour = math.min(Sims2Calendar.LatestHourFor(choice.type), choice.hour + 1)
-                freeHour = choice.hour
             elseif control == "save" and choice.type then
-                local sim = sims[choice.host]
-                local celebrant = nil
+                ReadTime(window)
+                ApplyFixedHour()
+                local sim = sims[choice.host] -- party host
+                local celebrant = nil -- to whoom, adults throwing parties for adults for example.
+                local celebrants = {}
                 if Sims2Calendar.TypeKey(choice.type) == "birthday" then
-                    celebrant = Sims2Calendar.BirthdaySims(context)[1]
+                    local birthdays = Sims2Calendar.BirthdaySims(context)
+                    celebrant = birthdays[1]
+                    for index = 1, table.getn(birthdays) do
+                        celebrants[index] = birthdays[index].nid
+                    end
                 end
                 local event = {
                     family = today.family,
                     dayNumber = day.dayNumber,
                     hour = choice.hour,
+                    minute = choice.minute,
                     type = choice.type,
                     host = sim.nid,
                     hostName = sim.name,
                     celebrant = celebrant and celebrant.nid,
                     celebrantName = celebrant and celebrant.name,
+                    celebrants = celebrants,
                 }
                 saved = { event = event, sims = sims, day = day, hostName = sim.name }
                 Sims2UI.Close(window)

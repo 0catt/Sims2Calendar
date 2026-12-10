@@ -73,10 +73,15 @@ if not Sims2Calendar.scheduleCallbacks then
         end
         Sims2Calendar.loadedLot = Sims2Calendar.Global("Current House")
         Sims2Calendar.SafeSync()
+        if Sims2Calendar.QueueSeasonCheck then
+            pcall(Sims2Calendar.QueueSeasonCheck)
+        end
+        pcall(Sims2Calendar.RemoveIdleController)
     end, 0)
     if Delegates.OnNeighborhoodLoaded then
         AddGameCallback(Delegates.OnNeighborhoodLoaded, function()
             Sims2Calendar.leftLot = true
+            Sims2Calendar.seasonCheck = nil
             Sims2Calendar.ForgetLot()
             Sims2Calendar.guestPick = nil
             Sims2Calendar.partyStart = nil
@@ -86,6 +91,13 @@ if not Sims2Calendar.scheduleCallbacks then
         local ok, problem = pcall(Sims2Calendar.CheckStarted)
         if not ok then
             Sims2Calendar.Log("schedule check failed: " .. tostring(problem))
+        end
+        if Sims2Calendar.seasonCheck then
+            ok, problem = pcall(Sims2Calendar.TickSeasonCheck)
+            if not ok then
+                Sims2Calendar.seasonCheck = nil
+                Sims2Calendar.Log("season check failed: " .. tostring(problem))
+            end
         end
         ok, problem = pcall(Sims2Calendar.TickCalendar)
         if not ok then
@@ -126,6 +138,11 @@ table.insert(Sims2UISettingsQueue, {
     handlers = {
         OnOpen = function(window)
             Sims2Calendar.ShowSettings(window)
+        end,
+        OnClick = function(window, control)
+            if control == "calAlignSeasons" then
+                Sims2Calendar.Run(Sims2Calendar.AlignSeasonsNow)
+            end
         end,
     },
 })

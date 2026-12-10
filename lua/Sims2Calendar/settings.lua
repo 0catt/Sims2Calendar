@@ -27,6 +27,10 @@ function Sims2Calendar.RetryEvery()
     return Sims2Calendar.Setting("retryminutes", Sims2Calendar.RetryMinutes)
 end
 
+function Sims2Calendar.Clock24()
+    return Sims2Calendar.Setting("clock24", true)
+end
+
 function Sims2Calendar.WindowSize()
     local size = Sims2Calendar.Setting("windowsize", "medium")
     if Sims2Calendar.WindowSizes and Sims2Calendar.WindowSizes[size] then
@@ -61,12 +65,21 @@ function Sims2Calendar.SettingsControls(L, width)
         L.Text({ x = 42, y = 308, width = 200, height = 26, text = "Very Big" }),
         L.Text({ x = 42, y = 336, width = width - 58, height = 20, font = "DefaultFont11",
             text = "A size that doesn't fit the screen falls back to a smaller one." }),
+        L.Checkbox({ id = "calClock24", x = 16, y = 376, width = 20, height = 14 }),
+        L.Text({ x = 42, y = 370, width = width - 58, height = 26, text = "Use 24 hour clock" }),
+        L.Separator({ x = 16, y = 404, width = width - 32 }),
+        L.Title({ x = 16, y = 412, width = width - 32, height = 30, text = "Seasons" }),
+        L.Button({ id = "calAlignSeasons", x = 16, y = 448, width = 240, height = 28,
+            text = "Run Adjust Seasons Script" }),
+        L.Text({ x = 266, y = 450, width = width - 282, height = 24, font = "DefaultFont11",
+            text = "Adjust the season remaining days to match the calendar" }),
     }
 end
 
 function Sims2Calendar.SaveSettings(window)
     Sims2Calendar.SetSetting("newyearsbash", Sims2UI.GetChecked(window, "calNewYear") and true or false)
     Sims2Calendar.SetSetting("standinhost", Sims2UI.GetChecked(window, "calStandIn") and true or false)
+    Sims2Calendar.SetSetting("clock24", Sims2UI.GetChecked(window, "calClock24") and true or false)
     local hours = Sims2UI.GetNumber(window, "calWaitHours")
     if hours then
         Sims2Calendar.SetSetting("waitminutes", hours * 60)
@@ -85,6 +98,7 @@ end
 function Sims2Calendar.ShowSettings(window)
     Sims2UI.SetChecked(window, "calNewYear", Sims2Calendar.NewYearAllowed())
     Sims2UI.SetChecked(window, "calStandIn", Sims2Calendar.StandInAllowed())
+    Sims2UI.SetChecked(window, "calClock24", Sims2Calendar.Clock24())
     local radios = { medium = "calSizeMedium", big = "calSizeBig", verybig = "calSizeVeryBig" }
     Sims2UI.SelectRadio(window, radios[Sims2Calendar.WindowSize()] or "calSizeMedium")
 end

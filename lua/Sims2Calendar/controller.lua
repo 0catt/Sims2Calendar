@@ -112,6 +112,21 @@ function Sims2Calendar.FindController()
     return nil
 end
 
+function Sims2Calendar.RemoveController(controller)
+    if not pcall(function() GlobalObjManager:removeObjectInstance(controller) end) then
+        pcall(function() ObjectManager.removeObjectInstance(GlobalObjManager, controller) end)
+    end
+    if Sims2Calendar.IsController(controller) then
+        Sims2Calendar.Log("could not remove unused controller " .. controller)
+        return false
+    end
+    Sims2Calendar.controllerId = nil
+    Sims2Calendar.scheduleController = nil
+    Sims2Calendar.controllerCreated = false
+    Sims2Calendar.Log("removed unused controller " .. controller)
+    return true
+end
+
 function Sims2Calendar.Controller()
     local controller = Sims2Calendar.FindController()
     if controller then
@@ -121,7 +136,7 @@ function Sims2Calendar.Controller()
         return nil
     end
     Sims2Calendar.controllerCreated = true
-    controller = Sims2Calendar.Try(function() return GlobalObjManager:createNewObject(Sims2Calendar.ControllerGuid) end)
+    controller = Sims2Calendar.Try(function() return GlobalObjManager:createNewObject(Sims2Calendar.ControllerGuid) end) -- created the controller object for the events
     if not Sims2Calendar.IsController(controller) then
         return nil
     end
@@ -164,7 +179,7 @@ function Sims2Calendar.GuestCandidates(hostNid, household)
     return candidates
 end
 
-function Sims2Calendar.WatchGuestPicker()
+function Sims2Calendar.WatchGuestPicker()  -- reads the controller 
     local pick = Sims2Calendar.guestPick
     if not pick then
         return
@@ -215,7 +230,7 @@ function Sims2Calendar.PickGuests(hostNid, eventType, household, done)
     end
     local controller = Sims2Calendar.Controller()
     if not controller then
-        return false, "could not create the calendar controller. Is Sims2Calendar.package installed?"
+        return false, "could not create the calendar controller. Is sims2calendar.package installed?"
     end
     local candidates = Sims2Calendar.GuestCandidates(hostNid, household)
     SetObjectArray(controller, Sims2Calendar.GuestArray, candidates)

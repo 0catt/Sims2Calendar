@@ -65,6 +65,7 @@ function Sims2Calendar.AllNeighborIds()
 end
 
 Sims2Calendar.LiveFields = {
+    ["Person Age"] = true,
     ["Age Days Left"] = true,
     ["Job Promotion Level"] = true,
     ["Job Object GUID1"] = true,
@@ -168,13 +169,15 @@ function Sims2Calendar.HouseholdSims(today)
     return sims
 end
 
-function Sims2Calendar.NewHostContext(today, day, sims)
+function Sims2Calendar.NewHostContext(today, day, sims, household)
     return {
         today = today,
         day = day,
         sims = sims,
+        household = household or sims,
         zoning = Sims2Calendar.Global("Lot Zoning"),
         neighborhoodType = Sims2Calendar.Global("Neighborhood Type"),
+        apartment = Sims2Calendar.IsApartment(Sims2Calendar.Global("Current House")),
     }
 end
 
@@ -190,9 +193,9 @@ function Sims2Calendar.IsYoungAdult(sim)
     return sim.age == Sims2Calendar.Ages.adult and sim.youngAdult
 end
 
-function Sims2Calendar.HasBirthdayOn(sim, day, today)
+function Sims2Calendar.BirthdayOffset(sim, today)
     if Sims2Calendar.IsElder(sim) or type(sim.ageDaysLeft) ~= "number" then
-        return false
+        return nil
     end
     local daysLeft = sim.ageDaysLeft
     local agingHour = Sims2Calendar.GetAgingHour()
@@ -202,16 +205,26 @@ function Sims2Calendar.HasBirthdayOn(sim, day, today)
     if today and today.hour >= agingHour then
         daysLeft = daysLeft + 1
     end
-    if day.offset == 0 then
-        return daysLeft <= 0
+    return math.max(daysLeft, 0)
+end
+
+function Sims2Calendar.HasBirthdayOn(sim, day, today)
+    local birthday = Sims2Calendar.BirthdayOffset(sim, today)
+    return birthday ~= nil and birthday == day.offset
+end
+
+function Sims2Calendar.GrownUpBy(sim, day, today)
+    if sim.age ~= Sims2Calendar.Ages.teen then
+        return false
     end
-    return daysLeft == day.offset
+    local birthday = Sims2Calendar.BirthdayOffset(sim, today)
+    return birthday ~= nil and day.offset > birthday
 end
 
 function Sims2Calendar.BirthdaySims(context)
     local found = {}
-    for index = 1, table.getn(context.sims) do
-        local sim = context.sims[index]
+    for index = 1, table.getn(context.household) do
+        local sim = context.household[index]
         if Sims2Calendar.HasBirthdayOn(sim, context.day, context.today) then
             found[table.getn(found) + 1] = sim
         end
@@ -247,6 +260,9 @@ Sims2Calendar.HostRules = {
     end,
     toga = function(sim, context)
         return context.zoning == Sims2Calendar.FraternityZoning
+    end,
+    building = function(sim, context)
+        return context.apartment and Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
     end,
     sports = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
@@ -318,11 +334,8 @@ function Sims2Calendar.LotProblem()
     if not lot or lot <= 0 then
         return "the calendar only opens on a home lot."
     end
-    if Sims2Calendar.Global("Lot Zoning") ~= Sims2Calendar.ResidentialZoning then
+    if Sims2Calendar.Global("Lot Zoning") ~= Sims2Calendar.ResidentialZoning and not Sims2Calendar.IsApartment(lot) then
         return "the calendar only works on residential lots for now."
-    end
-    if Sims2Calendar.IsApartment(lot) then
-        return "the calendar doesn't work in apartments yet."
     end
     return nil
 end

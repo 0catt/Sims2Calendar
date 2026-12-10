@@ -15,7 +15,7 @@ function Sims2Calendar.ReadSeasonLength(guid, season)
     return nil
 end
 
-function Sims2Calendar.SeasonLengths()
+function Sims2Calendar.SeasonLengths() -- checks season lengths or returns default 7 days 
     local candidates = { Sims2Calendar.ClimateGuid }
     if CreateObjectGUID then
         local ok, guid = pcall(CreateObjectGUID, tonumber("322E", 16), tonumber("8B61", 16))
@@ -38,7 +38,7 @@ function Sims2Calendar.SeasonLengths()
         end
         if complete then
             return lengths, "game"
-        end
+        end  
     end
     local lengths = {}
     for season = 0, Sims2Calendar.SeasonCount - 1 do
@@ -131,6 +131,14 @@ function Sims2Calendar.GetToday()
     if dayIndex > length - 1 then
         dayIndex = length - 1
     end
+    if today.daysLeft > length then
+        local stretchedIndex, stretchedLength
+        if Sims2Calendar.StretchedSeason then
+            stretchedIndex, stretchedLength = Sims2Calendar.StretchedSeason(today)
+        end
+        dayIndex = stretchedIndex or 0
+        length = stretchedLength or today.daysLeft
+    end
     today.length = length
     today.dayIndex = dayIndex
     return today
@@ -157,9 +165,11 @@ function Sims2Calendar.DayAt(today, offset)
     end
     local season = today.season
     local position = today.dayIndex + offset
-    while position >= today.lengths[season] do
-        position = position - today.lengths[season]
+    local length = today.length or today.lengths[season]
+    while position >= length do
+        position = position - length
         season = Sims2Calendar.Wrap(season + 1, Sims2Calendar.SeasonCount)
+        length = today.lengths[season]
     end
     while position < 0 do
         season = Sims2Calendar.Wrap(season - 1, Sims2Calendar.SeasonCount)
@@ -181,6 +191,18 @@ function Sims2Calendar.DayName(day)
     return text
 end
 
-function Sims2Calendar.HourText(hour)
-    return string.format("%02d:00", hour)
+function Sims2Calendar.HourText(hour, minute)
+    minute = minute or 0
+    if Sims2Calendar.Clock24 == nil or Sims2Calendar.Clock24() then
+        return string.format("%02d:%02d", hour, minute)
+    end
+    local suffix = "AM"
+    if hour >= 12 then
+        suffix = "PM"
+    end
+    local shown = math.mod(hour, 12)
+    if shown == 0 then
+        shown = 12
+    end
+    return shown .. string.format(":%02d ", minute) .. suffix
 end

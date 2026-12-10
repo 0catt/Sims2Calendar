@@ -120,6 +120,62 @@ function Sims2Calendar.ScheduleSims(today)
     return sims
 end
 
+Sims2Calendar.JobNames = {
+    [tonumber("D08F400A", 16)] = "Owned Business",
+    [tonumber("316BD91F", 16)] = "Owned Business",
+    [tonumber("3240CBA5", 16)] = "Adventurer",
+    [tonumber("4E6FFFBC", 16)] = "Artist",
+    [tonumber("2C89E95F", 16)] = "Athletics",
+    [tonumber("45196555", 16)] = "Business",
+    [tonumber("F3E1C301", 16)] = "Construction",
+    [tonumber("6C9EBD0E", 16)] = "Criminal",
+    [tonumber("EC9EBD5F", 16)] = "Culinary",
+    [tonumber("D3E09422", 16)] = "Dance",
+    [tonumber("72428B30", 16)] = "Education",
+    [tonumber("B3E09417", 16)] = "Entertainment",
+    [tonumber("F240C306", 16)] = "Gamer",
+    [tonumber("33E0940E", 16)] = "Intelligence",
+    [tonumber("7240D944", 16)] = "Journalism",
+    [tonumber("12428B19", 16)] = "Law",
+    [tonumber("AC9EBCE3", 16)] = "Law Enforcement",
+    [tonumber("0C7761FD", 16)] = "Medicine",
+    [tonumber("6C9EBD32", 16)] = "Military",
+    [tonumber("B2428B0C", 16)] = "Music",
+    [tonumber("EE70001C", 16)] = "Natural Scientist",
+    [tonumber("73E09404", 16)] = "Oceanography",
+    [tonumber("2E6FFF87", 16)] = "Paranormal",
+    [tonumber("2C945B14", 16)] = "Politics",
+    [tonumber("0C9EBD47", 16)] = "Science",
+    [tonumber("AE6FFFB0", 16)] = "Show Business",
+    [tonumber("EC77620B", 16)] = "Slacker",
+    [tonumber("D188A400", 16)] = "Security",
+    [tonumber("B188A4C1", 16)] = "Service",
+    [tonumber("D175CC2D", 16)] = "Show Business",
+    [tonumber("CC8F4C11", 16)] = "Private School",
+    [tonumber("D06788B5", 16)] = "School",
+    [tonumber("F240D235", 16)] = "Adventurer",
+    [tonumber("AC89E947", 16)] = "Athletics",
+    [tonumber("4C1E0577", 16)] = "Business",
+    [tonumber("53E1C30F", 16)] = "Construction",
+    [tonumber("ACA07ACD", 16)] = "Criminal",
+    [tonumber("4CA07B0C", 16)] = "Culinary",
+    [tonumber("D3E094A5", 16)] = "Dance",
+    [tonumber("D243BBEC", 16)] = "Education",
+    [tonumber("53E09494", 16)] = "Entertainment",
+    [tonumber("1240C962", 16)] = "Gamer",
+    [tonumber("93E094C0", 16)] = "Intelligence",
+    [tonumber("5240E212", 16)] = "Journalism",
+    [tonumber("1243BBDE", 16)] = "Law",
+    [tonumber("6CA07B39", 16)] = "Law Enforcement",
+    [tonumber("AC89E918", 16)] = "Medicine",
+    [tonumber("CCA07B66", 16)] = "Military",
+    [tonumber("B243BBD2", 16)] = "Music",
+    [tonumber("13E09443", 16)] = "Oceanography",
+    [tonumber("CCA07B8D", 16)] = "Politics",
+    [tonumber("ECA07BB0", 16)] = "Science",
+    [tonumber("6CA07BDC", 16)] = "Slacker",
+}
+
 function Sims2Calendar.JobIcon(job)
     local group = job and Sims2Calendar.JobIconGroups[job.guid]
     if group then
@@ -137,6 +193,46 @@ function Sims2Calendar.Busy(routine, day)
     return routine ~= nil and Sims2Calendar.FlagSet(routine.days, day.weekday + 1)
 end
 
+function Sims2Calendar.ScheduleItems(rows, birthdays)
+    local kept = {}
+    for index = 1, table.getn(rows) do
+        local items = {}
+        for item = 1, table.getn(rows[index].items) do
+            if (rows[index].items[item].kind == "birthday") == birthdays then
+                table.insert(items, rows[index].items[item])
+            end
+        end
+        if table.getn(items) > 0 then
+            table.insert(kept, { sim = rows[index].sim, items = items })
+        end
+    end
+    return kept
+end
+
+function Sims2Calendar.WorkAndSchool(rows)
+    return Sims2Calendar.ScheduleItems(rows, false)
+end
+
+function Sims2Calendar.BirthdaysOnly(rows)
+    return Sims2Calendar.ScheduleItems(rows, true)
+end
+
+Sims2Calendar.NextAgeNames = {
+    [1] = "Toddler",
+    [2] = "Child",
+    [3] = "Teen",
+    [16] = "Adult",
+    [19] = "Elder",
+}
+
+function Sims2Calendar.GrowsUpText(sim)
+    local next = Sims2Calendar.NextAgeNames[sim.age or 0]
+    if next then
+        return "Grows up to " .. next
+    end
+    return "Birthday"
+end
+
 function Sims2Calendar.ScheduleOn(sims, day, today)
     local rows = {}
     if day.offset < 0 then
@@ -146,7 +242,7 @@ function Sims2Calendar.ScheduleOn(sims, day, today)
         local sim = sims[index]
         local items = {}
         if Sims2Calendar.HasBirthdayOn(sim, day, today) then
-            table.insert(items, { kind = "birthday", icon = "birthday", text = "Birthday" })
+            table.insert(items, { kind = "birthday", icon = "birthday", text = Sims2Calendar.GrowsUpText(sim) })
         end
         local timed = {}
         if Sims2Calendar.Busy(sim.job, day) then
@@ -154,7 +250,7 @@ function Sims2Calendar.ScheduleOn(sims, day, today)
             table.insert(timed, { kind = "work", icon = jobIcon or "work", start = sim.job.start,
                 text = Sims2Calendar.RoutineHours(sim.job) })
         end
-        if Sims2Calendar.Busy(sim.school, day) then
+        if Sims2Calendar.Busy(sim.school, day) and not Sims2Calendar.GrownUpBy(sim, day, today) then
             local kind = sim.school.private and "privateSchool" or "school"
             table.insert(timed, { kind = kind, icon = kind, start = sim.school.start,
                 text = Sims2Calendar.RoutineHours(sim.school) })

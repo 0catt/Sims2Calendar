@@ -6,6 +6,28 @@ function Sims2Calendar.CellName(kind, row, column)
     return kind .. "_" .. row .. "_" .. column
 end
 
+function Sims2Calendar.CelebrantLine(event)
+    local ids = event.celebrants or { event.celebrant }
+    local count = table.getn(ids)
+    local first = event.celebrantName or "?"
+    local by = ""
+    local hostIsOnly = count == 1 and event.hostName == event.celebrantName
+    if event.hostName and not hostIsOnly then
+        by = ", by " .. event.hostName
+    end
+    if count <= 1 then
+        return "For " .. first .. by
+    end
+    if count == 2 then
+        local line = "For " .. first .. " & " .. Sims2Calendar.SimName(ids[2]) .. by
+        if string.len(line) <= (Sims2Calendar.eventLineChars or 40) then
+            return line
+        end
+        return "For " .. first .. " & 1 other" .. by
+    end
+    return "For " .. first .. " & " .. (count - 1) .. " others" .. by
+end
+
 function Sims2Calendar.NewView()
     local view = { changes = {} }
     function view:Text(id, text)
@@ -20,10 +42,20 @@ function Sims2Calendar.NewView()
     function view:Thumbnail(id, guid)
         table.insert(self.changes, { id = id, guid = guid })
     end
+    function view:Number(id, value)
+        table.insert(self.changes, { id = id, number = value })
+    end
+    function view:Scroll(id, total, visible, value)
+        table.insert(self.changes, { id = id, scroll = { total, visible, value } })
+    end
     function view:Apply(window)
         for index = 1, table.getn(self.changes) do
             local change = self.changes[index]
-            if change.text ~= nil then
+            if change.number ~= nil then
+                Sims2UI.SetNumber(window, change.id, change.number)
+            elseif change.scroll ~= nil then
+                Sims2UI.SetupScroll(window, change.id, change.scroll[1], change.scroll[2], change.scroll[3])
+            elseif change.text ~= nil then
                 Sims2UI.SetText(window, change.id, change.text)
             elseif change.guid ~= nil then
                 Sims2UI.SetSimThumbnail(window, change.id, change.guid)
@@ -70,12 +102,7 @@ function Sims2Calendar.AddPanel(view, today, events, day)
     local thumbnailGuid = nil
     if ongoing then
         event = { type = ongoing.type, host = ongoing.host, hostName = ongoing.hostName, ongoing = true }
-        local name = ongoing.type and Sims2Calendar.EventName(event) or "Party"
-        local info = Sims2Calendar.TypeInfo(ongoing.type)
-        if info and info.shortName then
-            name = info.shortName
-        end
-        view:Text("eventTitleWide", name .. " - " .. Sims2Calendar.PartyPhase(ongoing))
+        view:Text("eventTitleWide", Sims2Calendar.CardName(ongoing.type) .. " - " .. Sims2Calendar.PartyPhase(ongoing))
         view:Text("eventHostName", ongoing.hostName and ("Thrown by " .. ongoing.hostName) or "")
         view:Text("eventStart", Sims2Calendar.PartyStatusText(ongoing))
         thumbnailGuid = ongoing.host and Sims2Calendar.SimGuid(ongoing.host)
@@ -83,18 +110,15 @@ function Sims2Calendar.AddPanel(view, today, events, day)
             view:Thumbnail("eventHost", thumbnailGuid)
         end
     elseif event then
-        view:Text("eventTitle", Sims2Calendar.EventName(event))
+        view:Text("eventTitle", Sims2Calendar.CardName(event.type))
         local line = event.hostName and ("Thrown by " .. event.hostName) or ""
         local pictured = event.host
         if event.celebrant then
             pictured = event.celebrant
-            line = "For " .. (event.celebrantName or "?")
-            if event.hostName and event.hostName ~= event.celebrantName then
-                line = line .. ", by " .. event.hostName
-            end
+            line = Sims2Calendar.CelebrantLine(event)
         end
         view:Text("eventHostName", line)
-        view:Text("eventStart", "Starts at " .. Sims2Calendar.HourText(event.hour))
+        view:Text("eventStart", "Starts at " .. Sims2Calendar.HourText(event.hour, event.minute))
         thumbnailGuid = pictured and Sims2Calendar.SimGuid(pictured)
         if thumbnailGuid then
             view:Thumbnail("eventHost", thumbnailGuid)
@@ -112,6 +136,7 @@ function Sims2Calendar.AddPanel(view, today, events, day)
     view:Show("eventHostName", event ~= nil)
     view:Show("eventStart", event ~= nil)
     view:Show("cancelEvent", event ~= nil and not event.ongoing and day.offset >= 0)
+    return event ~= nil
 end
 
 function Sims2Calendar.ShowDayIcons(view, rows, row, column)
@@ -132,6 +157,7 @@ function Sims2Calendar.ShowDayIcons(view, rows, row, column)
     for slot = 0, slots - 1 do
         for variant = 1, table.getn(variants) do
             view:Show(Sims2Calendar.DayIconName(slot, variant, row, column), order[slot + 1] == variant)
+            view:Show(Sims2Calendar.DayTipName(slot, variant, row, column), order[slot + 1] == variant)
         end
     end
 end
@@ -150,46 +176,131 @@ function Sims2Calendar.ShowRowIcons(view, index, items)
     for slot = 0, Sims2Calendar.RowIconSlots - 1 do
         for variant = 1, table.getn(variants) do
             view:Show(Sims2Calendar.RowIconName(index, slot, variant), order[count - slot] == variant)
+            if variants[variant].tip then
+                view:Show(Sims2Calendar.RowIconName(index, slot, variant) .. "Tip", order[count - slot] == variant)
+            end
         end
     end
 end
 
-function Sims2Calendar.SchedulePanel(view, rows)
-    local shown = Sims2Calendar.scheduleRows or 0
-    local count = table.getn(rows)
-    local overflow = count > shown
-    for index = 1, shown do
-        local entry = rows[index]
-        if overflow and index == shown then
-            entry = nil
-        end
-        if entry then
-            local texts = {}
-            for item = 1, table.getn(entry.items) do
-                table.insert(texts, entry.items[item].text)
-            end
-            view:Text("scheduleName_" .. index, entry.sim.name)
-            view:Text("scheduleText_" .. index, table.concat(texts, ", "))
-            if entry.sim.guid then
-                view:Thumbnail("scheduleSim_" .. index, entry.sim.guid)
-            end
-            view:Show("scheduleSim_" .. index, entry.sim.guid ~= nil)
-            view:Show("scheduleRow_" .. index, true)
-            Sims2Calendar.ShowRowIcons(view, index, entry.items)
-        else
-            Sims2Calendar.ShowRowIcons(view, index, {})
-            view:Text("scheduleName_" .. index, "")
-            view:Text("scheduleText_" .. index, "")
-            view:Show("scheduleSim_" .. index, false)
-            view:Show("scheduleRow_" .. index, false)
+function Sims2Calendar.SideLines(rows)
+    local lines = {}
+    local work = Sims2Calendar.WorkAndSchool(rows)
+    if table.getn(work) > 0 then
+        table.insert(lines, { head = "work", title = "Work / School" })
+        for index = 1, table.getn(work) do
+            table.insert(lines, { entry = work[index], icons = true })
         end
     end
-    if overflow then
-        view:Text("scheduleName_" .. shown, "And " .. (count - shown + 1) .. " more")
-        view:Show("scheduleRow_" .. shown, true)
-        Sims2Calendar.ShowRowIcons(view, shown, {})
+    local birthdays = Sims2Calendar.BirthdaysOnly(rows)
+    if table.getn(birthdays) > 0 then
+        table.insert(lines, { head = "birthday", title = "Birthdays" })
+        for index = 1, table.getn(birthdays) do
+            table.insert(lines, { entry = birthdays[index] })
+        end
     end
-    view:Show("scheduleEmpty", count == 0)
+    return lines
+end
+
+function Sims2Calendar.ShowSideLine(view, index, line)
+    local head = line and line.head
+    local entry = line and line.entry
+    view:Show("sideLine_" .. index, line ~= nil)
+    view:Show("sideHeadWork_" .. index, head == "work")
+    view:Show("sideHeadBirthday_" .. index, head == "birthday")
+    view:Text("sideHeadTitle_" .. index, head and line.title or "")
+    view:Show("sideHeadTitle_" .. index, head ~= nil)
+    view:Show("sideHeadLine_" .. index, head ~= nil)
+    if entry then
+        local texts = {}
+        for item = 1, table.getn(entry.items) do
+            table.insert(texts, entry.items[item].text)
+        end
+        view:Text("scheduleName_" .. index, entry.sim.name)
+        view:Text("scheduleText_" .. index, table.concat(texts, ", "))
+        if entry.sim.guid then
+            view:Thumbnail("scheduleSim_" .. index, entry.sim.guid)
+        end
+    else
+        view:Text("scheduleName_" .. index, "")
+        view:Text("scheduleText_" .. index, "")
+    end
+    view:Show("scheduleSim_" .. index, entry ~= nil and entry.sim.guid ~= nil)
+    view:Show("scheduleName_" .. index, entry ~= nil)
+    view:Show("scheduleText_" .. index, entry ~= nil)
+    Sims2Calendar.ShowRowIcons(view, index, entry and line.icons and entry.items or {})
+end
+
+function Sims2Calendar.SideFit(entries, offset)
+    local space = Sims2Calendar.sideHeight or 0
+    local used = 0
+    local count = 0
+    for index = offset + 1, table.getn(entries) do
+        if used + (entries[index].need or entries[index].height) > space then
+            break
+        end
+        used = used + entries[index].height + Sims2Calendar.SideGap
+        count = count + 1
+    end
+    return count
+end
+
+function Sims2Calendar.SideMaxOffset(entries)
+    local total = table.getn(entries)
+    for offset = 0, total do
+        if offset + Sims2Calendar.SideFit(entries, offset) >= total then
+            return offset
+        end
+    end
+    return total
+end
+
+function Sims2Calendar.ShowSideEntries(view, entries, offset)
+    offset = math.max(0, math.min(offset or 0, Sims2Calendar.SideMaxOffset(entries)))
+    local slot = 0
+    local plan = false
+    local event = false
+    local vacation = false
+    for index = offset + 1, offset + Sims2Calendar.SideFit(entries, offset) do
+        local entry = entries[index]
+        if entry.line and slot < (Sims2Calendar.sideLineCount or 0) then
+            slot = slot + 1
+            Sims2Calendar.ShowSideLine(view, slot, entry.line)
+        elseif entry.plan then
+            plan = true
+        elseif entry.vacation then
+            vacation = true
+        elseif entry.event then
+            event = true
+        end
+    end
+    for index = slot + 1, Sims2Calendar.sideLineCount or 0 do
+        Sims2Calendar.ShowSideLine(view, index, nil)
+    end
+    view:Show("planGroup", plan)
+    view:Show("vacationGroup", vacation)
+    view:Show("eventCard", event)
+end
+
+function Sims2Calendar.SidePanel(view, rows, hasEvent)
+    local entries = {}
+    local lines = Sims2Calendar.SideLines(rows)
+    for index = 1, table.getn(lines) do
+        table.insert(entries, { line = lines[index], height = Sims2Calendar.SideHeadHeight })
+    end
+    table.insert(entries, { plan = true, height = Sims2Calendar.PlanHeight })
+    if hasEvent then
+        table.insert(entries, { event = true, height = Sims2Calendar.EventHeight, need = Sims2Calendar.eventNeed })
+    end
+    table.insert(entries, { vacation = true, height = Sims2Calendar.PlanHeight })
+    Sims2Calendar.sideEntries = entries
+    Sims2Calendar.ShowSideEntries(view, entries, 0)
+    local maxOffset = Sims2Calendar.SideMaxOffset(entries)
+    if maxOffset > 0 then
+        local shown = Sims2Calendar.SideFit(entries, 0)
+        view:Scroll("sideScroll", maxOffset + shown, shown, 0)
+    end
+    view:Show("sideScroll", maxOffset > 0)
 end
 
 function Sims2Calendar.ConfirmCancel(event, day)
@@ -239,8 +350,8 @@ function Sims2Calendar.BuildCalendarView(today, events, selected, party)
     end
 
     local selectedDay = Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, selected.row, selected.column))
-    Sims2Calendar.AddPanel(view, today, events, selectedDay)
-    Sims2Calendar.SchedulePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today))
+    local hasEvent = Sims2Calendar.AddPanel(view, today, events, selectedDay)
+    Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent)
     return view
 end
 
@@ -250,6 +361,9 @@ function Sims2Calendar.CellFromButton(control)
     end
     local _, _, row, column = string.find(control, "^day_(%d+)_(%d+)$")
     if not row then
+        _, _, row, column = string.find(control, "^dayTip%d+_%d+_(%d+)_(%d+)$")
+    end
+    if not row then
         return nil
     end
     return tonumber(row), tonumber(column)
@@ -258,6 +372,16 @@ end
 function Sims2Calendar.PickGuestsFor(today, planned, selected)
     local event = planned.event
     local name = Sims2Calendar.TypeName(event.type)
+    if (Sims2Calendar.TypeInfo(event.type) or {}).noGuests then
+        event.guests = {}
+        Sims2Calendar.AddEvent(today, event)
+        Sims2Calendar.SafeSync()
+        Sims2Calendar.Notify(name .. " thrown by " .. planned.hostName .. " planned for " ..
+            Sims2Calendar.DayName(planned.day) .. " at " .. Sims2Calendar.HourText(event.hour, event.minute) ..
+            ". Everyone in the building is invited.")
+        Sims2Calendar.OpenCalendar(selected)
+        return
+    end
     local started, problem = Sims2Calendar.PickGuests(event.host, event.type, planned.sims, function(guests)
         if not guests then
             Sims2Calendar.Notify("no guests picked, the " .. name .. " was not planned.")
@@ -268,7 +392,7 @@ function Sims2Calendar.PickGuestsFor(today, planned, selected)
             Sims2Calendar.AddEvent(today, event)
             Sims2Calendar.SafeSync()
             Sims2Calendar.Notify(name .. " thrown by " .. planned.hostName .. " planned for " ..
-                Sims2Calendar.DayName(planned.day) .. " at " .. Sims2Calendar.HourText(event.hour) ..
+                Sims2Calendar.DayName(planned.day) .. " at " .. Sims2Calendar.HourText(event.hour, event.minute) ..
                 " with " .. table.getn(guests) .. " guests.")
         end
         Sims2Calendar.OpenCalendar(selected)
@@ -326,6 +450,13 @@ function Sims2Calendar.OpenCalendar(selected)
         end,
         OnClose = function()
             Sims2Calendar.liveCalendar = nil
+        end,
+        OnChange = function(window, control, value)
+            if control == "sideScroll" and Sims2Calendar.sideEntries then
+                local view = Sims2Calendar.NewView()
+                Sims2Calendar.ShowSideEntries(view, Sims2Calendar.sideEntries, value)
+                view:Apply(window)
+            end
         end,
         OnClick = function(window, control)
             local row, column = Sims2Calendar.CellFromButton(control)

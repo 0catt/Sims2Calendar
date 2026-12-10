@@ -6,6 +6,7 @@ Sims2Calendar.PartyKinds = {
     Wedding = 2,
     Anniversary = 3,
     Sports = 4,
+    Building = 8,
     NewYear = 100,
 }
 
@@ -25,17 +26,19 @@ local titles = Sims2Calendar.GuestTitles
 
 Sims2Calendar.Types = {
     house = { number = 1, name = "House Party", partyKind = kinds.House, gamePartyType = 0, guestTitle = titles.House },
-    wedding = { number = 2, name = "Wedding", icon = 2, hours = { 7, 21 }, partyKind = kinds.Wedding, gamePartyType = 2,
+    wedding = { number = 2, name = "Wedding", cardName = "Wedding Party", icon = 2, hours = { 7, 21 }, partyKind = kinds.Wedding, gamePartyType = 2,
         guestTitle = titles.Wedding, plannedHostOnly = true },
-    anniversary = { number = 3, name = "Golden Anniversary", shortName = "Anniversary", icon = 3,
+    anniversary = { number = 3, name = "Golden Anniversary", shortName = "Anniversary", cardName = "Anniversary Party", icon = 3,
         partyKind = kinds.Anniversary, gamePartyType = 3, guestTitle = titles.Anniversary, plannedHostOnly = true },
-    birthday = { number = 4, name = "Birthday", icon = 4, partyKind = kinds.Birthday, gamePartyType = 1,
+    birthday = { number = 4, name = "Birthday", cardName = "Birthday Party", icon = 4, partyKind = kinds.Birthday, gamePartyType = 1,
         guestTitle = titles.Birthday },
-    graduation = { number = 5, name = "Graduation", guestTitle = titles.Graduation },
+    graduation = { number = 5, name = "Graduation", cardName = "Graduation Party", guestTitle = titles.Graduation },
     toga = { number = 6, name = "Toga Party", guestTitle = titles.Toga },
     sports = { number = 7, name = "Sports Party", partyKind = kinds.Sports, gamePartyType = 4, guestTitle = titles.Sports },
     newYear = { number = 8, name = "New Year's Bash", shortName = "New Year's", fixedHour = 20, callHour = 18,
         latestCallHour = 21, partyKind = kinds.NewYear, guestTitle = titles.NewYear },
+    building = { number = 9, name = "Building Party", shortName = "Building", partyKind = kinds.Building,
+        gamePartyType = 8, noGuests = true, apartmentOnly = true },
 }
 
 Sims2Calendar.DefaultPartyHours = { 8, 23 }
@@ -120,8 +123,8 @@ function Sims2Calendar.SimName(nid)
 end
 
 function Sims2Calendar.EncodeEvent(event)
-    return event.hour .. "|" .. event.type .. "|" .. tostring(event.celebrant or "") .. "|" ..
-        table.concat(event.guests or {}, ",")
+    return event.hour .. "|" .. event.type .. "|" .. table.concat(event.celebrants or { event.celebrant }, ",") .. "|" ..
+        table.concat(event.guests or {}, ",") .. "|" .. (event.minute or 0)
 end
 
 function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
@@ -134,16 +137,19 @@ function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
     if not hour or not eventType then
         return nil
     end
-    local celebrant = tonumber(fields[3] or "")
+    local celebrants = Sims2Calendar.NumberField(fields[3])
+    local celebrant = celebrants[1]
     return {
         family = family,
         dayNumber = dayNumber,
         hour = hour,
+        minute = tonumber(fields[5] or "") or 0,
         type = eventType,
         host = host,
         hostName = Sims2Calendar.SimName(host),
         celebrant = celebrant,
         celebrantName = Sims2Calendar.SimName(celebrant),
+        celebrants = celebrants,
         guests = Sims2Calendar.NumberField(fields[4]),
     }
 end
@@ -197,7 +203,7 @@ function Sims2Calendar.EventsOnDay(events, family, dayNumber)
         end
     end
     table.sort(found, function(first, second)
-        return first.hour < second.hour
+        return first.hour * 60 + (first.minute or 0) < second.hour * 60 + (second.minute or 0)
     end)
     return found
 end
@@ -206,6 +212,11 @@ function Sims2Calendar.EventName(event)
     return Sims2Calendar.TypeName(event.type)
 end
 
+function Sims2Calendar.CardName(eventType)
+    local info = Sims2Calendar.TypeInfo(eventType)
+    return info and (info.cardName or info.name) or "Party"
+end
+
 function Sims2Calendar.EventLabel(event)
-    return Sims2Calendar.HourText(event.hour) .. " " .. Sims2Calendar.EventName(event)
+    return Sims2Calendar.HourText(event.hour, event.minute) .. " " .. Sims2Calendar.EventName(event)
 end
