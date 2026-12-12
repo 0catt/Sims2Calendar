@@ -73,6 +73,14 @@ function Sims2Calendar.SettingsControls(L, width)
             text = "Run Adjust Seasons Script" }),
         L.Text({ x = 266, y = 450, width = width - 282, height = 24, font = "DefaultFont11",
             text = "Adjust the season remaining days to match the calendar" }),
+        L.Separator({ x = 16, y = 490, width = width - 32 }),
+        L.Title({ x = 16, y = 498, width = width - 32, height = 30, text = "Testing" }),
+        L.Button({ id = "calReport", x = 16, y = 534, width = 160, height = 28, text = "Save Report",
+            tip = "Save the calendar's state to the log" }),
+        L.Button({ id = "calReset", x = 186, y = 534, width = 160, height = 28, text = "Reset Calendar",
+            tip = "Helps reset the calendar if it's stuck" }),
+        L.Button({ id = "calClear", x = 356, y = 534, width = 160, height = 28, text = "Clear Calendar",
+            tip = "Removes all planned events and vacations" }),
     }
 end
 

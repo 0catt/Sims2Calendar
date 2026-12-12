@@ -1,5 +1,4 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.TracePath = GetUserDirectory() .. "/Logs/Calendar/trace.txt"
 
 function Sims2Calendar.RawDate()
     local raw = {
@@ -42,363 +41,209 @@ function Sims2Calendar.RawText(raw)
         tostring(raw.storedDay), raw.ages)
 end
 
-function Sims2Calendar.TraceLine(text)
-    local old = ReadFile(Sims2Calendar.TracePath) or ""
-    WriteFile(Sims2Calendar.TracePath, old .. text .. "\n")
-end
-
-function Sims2Calendar.TraceFrame()
-    local state = Sims2Calendar.trace
-    if not state then
-        return
-    end
-    local minute = Sims2Calendar.Global("Minute")
-    if minute == state.minute then
-        return
-    end
-    state.minute = minute
-    local raw = Sims2Calendar.RawDate()
-    local key = tostring(raw.weekday) .. "|" .. tostring(raw.daysRunning) .. "|" .. tostring(raw.dayOfMonth) .. "|" ..
-        tostring(raw.season) ..
-        "|" .. tostring(raw.daysLeft) .. "|" .. tostring(raw.daysAdditional) .. "|" .. tostring(raw.storedDay) ..
-        "|" .. raw.ages
-    if key ~= state.key then
-        state.key = key
-        Sims2Calendar.TraceLine(Sims2Calendar.RawText(raw))
+function Sims2Calendar.ReportSection(lines, title, build)
+    table.insert(lines, "[" .. title .. "]")
+    local ok, problem = pcall(build, function(text)
+        table.insert(lines, "  " .. text)
+    end)
+    if not ok then
+        table.insert(lines, "  could not read: " .. tostring(problem))
     end
 end
 
-RegisterCheat("calendartrace", "calendartrace: Logs when the date and season values change.", function()
-    if Sims2Calendar.trace then
-        Sims2Calendar.trace = nil
-        Sims2Calendar.Notify("trace stopped.")
-        return
-    end
-    local onFrameUpdate = 2
-    if Delegates and Delegates.OnFrameUpdate then
-        onFrameUpdate = Delegates.OnFrameUpdate
-    end
-    Sims2Calendar.trace = {}
-    if not Sims2Calendar.traceCallback then
-        Sims2Calendar.traceCallback = AddGameCallback(onFrameUpdate, function()
-            local ok, problem = pcall(Sims2Calendar.TraceFrame)
-            if not ok then
-                Sims2Calendar.trace = nil
-                Sims2Calendar.Notify("trace stopped: " .. tostring(problem))
-            end
-        end, 0)
-    end
-    Sims2Calendar.TraceLine("--- trace started")
-    Sims2Calendar.Notify("trace started. Values are written to Lua\\Sims2Calendar\\trace.txt whenever they change.")
-end)
-
-Sims2Calendar.PersonDumpPath = GetUserDirectory() .. "/Logs/Calendar/persondata.txt"
-
-function Sims2Calendar.DescribeValues(...)
-    local parts = {}
-    for index = 1, table.getn(arg) do
-        local value = arg[index]
-        local text = type(value) .. " " .. tostring(value)
-        if type(value) == "table" then
-            local fields = {}
-            for key, field in pairs(value) do
-                fields[table.getn(fields) + 1] = tostring(key) .. "=" .. tostring(field)
-            end
-            text = "table {" .. table.concat(fields, ", ") .. "}"
-        end
-        parts[index] = text
-    end
-    if table.getn(parts) == 0 then
-        return "nothing"
-    end
-    return table.concat(parts, " | ")
+function Sims2Calendar.ReportVersions(add)
+    add("calendar " .. tostring(Sims2Calendar.Version))
+    add("framework " .. tostring(Sims2UI and Sims2UI.Version and Sims2UI.Version()))
+    add("file that did not load: " .. tostring(Sims2Calendar.MissingFile() or "none"))
 end
 
-function Sims2Calendar.TryAll(call)
-    local results = { pcall(call) }
-    if not results[1] then
-        return "error " .. tostring(results[2])
-    end
-    table.remove(results, 1)
-    return Sims2Calendar.DescribeValues(unpack(results))
+function Sims2Calendar.ReportDate(add)
+    add(Sims2Calendar.RawText(Sims2Calendar.RawDate()))
+    add(Sims2Calendar.Describe(Sims2Calendar.GetToday()))
+    add("lot problem: " .. tostring(Sims2Calendar.LotProblem() or "none"))
 end
 
-function Sims2Calendar.DumpPersonData(sims)
-    local names = {}
-    for name, index in pairs(PersonData) do
-        if type(index) == "number" then
-            names[table.getn(names) + 1] = name
-        end
-    end
-    table.sort(names, function(a, b) return PersonData[a] < PersonData[b] end)
-    local lines = { "--- " .. Sims2Calendar.RawText(Sims2Calendar.RawDate()) }
-    for simIndex = 1, table.getn(sims) do
-        local sim = sims[simIndex]
-        local neighbor = Neighbor.new(sim.nid)
-        local objectId = sim.objectId or Sims2Calendar.Try(function() return neighbor:GetObjectID() end)
-        lines[table.getn(lines) + 1] = ""
-        lines[table.getn(lines) + 1] = sim.name ..
-            " (neighbor " .. tostring(sim.nid) .. ", object " .. tostring(objectId) .. ")"
-        lines[table.getn(lines) + 1] = "  GetLivePersonData() no argument: " ..
-            Sims2Calendar.TryAll(function() return neighbor:GetLivePersonData() end)
-        for nameIndex = 1, table.getn(names) do
-            local name = names[nameIndex]
-            local index = PersonData[name]
-            lines[table.getn(lines) + 1] = "  " .. index .. " " .. name ..
-                ": stored " .. Sims2Calendar.TryAll(function() return GetNeighborPersonData(sim.nid, index) end) ..
-                "; object " .. Sims2Calendar.TryAll(function() return GetPersonData(objectId, index) end) ..
-                "; GetLivePersonData " .. Sims2Calendar.TryAll(function() return neighbor:GetLivePersonData(index) end)
-        end
-    end
-    WriteFile(Sims2Calendar.PersonDumpPath, table.concat(lines, "\n") .. "\n")
+function Sims2Calendar.ReportSettings(add)
+    add("New Year's Bash " .. tostring(Sims2Calendar.NewYearAllowed()) .. ", stand-in host " ..
+        tostring(Sims2Calendar.StandInAllowed()) .. ", wait " .. tostring(Sims2Calendar.WaitMinutes()) ..
+        " minutes, retry every " .. tostring(Sims2Calendar.RetryEvery()) .. " minutes, window " ..
+        tostring(Sims2Calendar.WindowSize()))
 end
 
-function Sims2Calendar.DescribeHousehold(today)
-    local sims = Sims2Calendar.HouseholdSims(today)
-    if Sims2Calendar.DumpPersonData then
-        local dumped, problem = pcall(Sims2Calendar.DumpPersonData, sims)
-        if not dumped then
-            Sims2Calendar.Notify("could not write persondata.txt: " .. tostring(problem))
-        end
-    end
-    local context = Sims2Calendar.NewHostContext(today, Sims2Calendar.DayAt(today, 0), sims)
-    local lot = Sims2Calendar.Global("Current House")
-    local parts = { "aging hour " .. tostring(Sims2Calendar.GetAgingHour()), "lot " ..
-    tostring(lot) .. ", zoning " .. tostring(context.zoning) .. ", apartment " ..
-    tostring(Sims2Calendar.IsApartment(lot)) .. ", neighborhood type " .. tostring(context.neighborhoodType) }
+function Sims2Calendar.ReportHousehold(add)
+    local sims = Sims2Calendar.HouseholdSims(Sims2Calendar.GetToday())
     for index = 1, table.getn(sims) do
         local sim = sims[index]
-        local types = Sims2Calendar.HostTypes(sim, context)
-        local names = {}
-        for typeIndex = 1, table.getn(types) do
-            names[typeIndex] = Sims2Calendar.TypeName(types[typeIndex])
-        end
-        parts[table.getn(parts) + 1] = sim.name .. " (age " .. tostring(sim.age) .. ", young adult " ..
-            tostring(sim.youngAdult) .. ", days to birthday " .. tostring(sim.ageDaysLeft) .. " (stored " ..
-            tostring(Sims2Calendar.Try(function() return GetNeighborPersonData(sim.nid, PersonData["Age Days Left"]) end)) ..
-            ")): " ..
-            (table.getn(names) > 0 and table.concat(names, ", ") or "none")
-        pcall(Sims2Calendar.ReadRoutine, sim)
-        local job = sim.job
-        parts[table.getn(parts) + 1] = sim.name .. " job: level " ..
-            tostring(Sims2Calendar.PersonField(sim.nid, "Job Promotion Level")) .. ", guid " ..
-            tostring(Sims2Calendar.PersonField(sim.nid, "Job Object GUID1")) .. "/" ..
-            tostring(Sims2Calendar.PersonField(sim.nid, "Job Object GUID2")) .. ", read " ..
-            (job and (string.format("%08X", job.guid) .. " start " .. job.start .. " hours " .. job.hours .. " days " .. job.days) or "nothing")
+        add(tostring(sim.name) .. " (" .. tostring(sim.nid) .. "), object " .. tostring(sim.objectId) ..
+            ", age " .. tostring(sim.age) .. ", home " .. tostring(Sims2Calendar.IsHome(sim)))
     end
-    if table.getn(sims) == 0 then
-        return "no household Sims found for family " .. tostring(today.family)
-    end
-    return table.concat(parts, "; ")
 end
 
-RegisterCheat("calendartoday", "calendartoday: Shows today's date as Sims2Calendar reads it.", function()
-    Sims2Calendar.Run(function()
-        Sims2Calendar.Notify(Sims2Calendar.Describe(Sims2Calendar.GetToday()))
-        if Sims2Calendar.RawDate then
-            Sims2Calendar.Notify(Sims2Calendar.RawText(Sims2Calendar.RawDate()))
-        end
-    end)
-end)
-
-RegisterCheat("calendarhousehold", "calendarhousehold: Shows the household Sims and which events each can throw.",
-    function()
-        Sims2Calendar.Run(function()
-            Sims2Calendar.Notify(Sims2Calendar.DescribeHousehold(Sims2Calendar.GetToday()))
-        end)
-    end)
-
-RegisterCheat("calendarping", "calendarping: Writes request 1 to the controller to test that it answers.", function()
-    local ok, problem = pcall(function()
-        local controller = Sims2Calendar.FindController()
-        if not controller then
-            Sims2Calendar.Notify("calendarping: no controller found.")
-            return
-        end
-        SetObjectAttribute(controller, Sims2Calendar.Attr.Request, Sims2Calendar.Code.PickGuests)
-        Sims2Calendar.Notify("calendarping: wrote request 1 to controller " .. controller .. ".")
-    end)
-    if not ok then
-        Sims2Calendar.Notify("calendarping failed: " .. tostring(problem))
+function Sims2Calendar.ReportEvents(add)
+    local events = Sims2Calendar.LoadEvents(Sims2Calendar.GetToday())
+    for index = 1, table.getn(events) do
+        local event = events[index]
+        add("day " .. event.dayNumber .. " " .. Sims2Calendar.HourText(event.hour, event.minute) .. ": " ..
+            Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) .. ", " ..
+            table.getn(event.guests or {}) .. " guests")
     end
-end)
+    add(table.getn(events) .. " planned")
+end
 
-RegisterCheat("calendarvacations", "calendarvacations: Lists the stored vacations.", function()
-    Sims2Calendar.Run(function()
-        Sims2Calendar.ShowVacations()
-    end)
-end)
-
-function Sims2Calendar.ShowVacations()
-    local vacations = Sims2Calendar.LoadVacations(Sims2Calendar.GetToday())
-    local lines = {}
+function Sims2Calendar.ReportVacations(add)
+    local today = Sims2Calendar.GetToday()
+    local vacations = Sims2Calendar.LoadVacations(today)
     for index = 1, table.getn(vacations) do
-        local v = vacations[index]
-        lines[index] = "day " .. v.dayNumber .. ": " .. v.bookerName .. ", hood " .. v.hood .. ", lot " .. v.lot ..
-            ", §" .. Sims2Calendar.VacationPrice(v) .. ", " .. v.length .. " days, nanny " .. v.nanny ..
-            ", family " .. v.family .. ", reminded " .. v.reminded ..
-            ", travellers " .. table.concat(Sims2Calendar.SimNames(v.travellers), ", ") ..
-            ", handedOff " .. v.handedOff
+        local vacation = vacations[index]
+        add("day " .. vacation.dayNumber .. ": by " .. tostring(vacation.bookerName) .. ", hood " .. vacation.hood ..
+            ", lot " .. vacation.lot .. ", price " .. Sims2Calendar.VacationPrice(vacation) .. ", " ..
+            vacation.length .. " days, nanny " .. vacation.nanny .. ", reminded " .. vacation.reminded ..
+            ", handed over " .. vacation.handedOff .. ", phone object " ..
+            tostring(Sims2Calendar.VacationPhone(today, vacation)) .. ", travellers " ..
+            table.concat(Sims2Calendar.SimNames(vacation.travellers), ", "))
     end
-    Sims2Calendar.Notify(table.getn(lines) > 0 and table.concat(lines, "\n") or "no vacations stored")
+    add(table.getn(vacations) .. " booked, today is day " .. today.dayNumber)
 end
 
-RegisterCheat("calendarbookvacation", "calendarbookvacation: Cheat test for the booking of vacations", function()
-    Sims2Calendar.TestBookVacation()
-end)
-
-function Sims2Calendar.TestBookVacation()
-    local ok, problem = pcall(function()
-        local controller = Sims2Calendar.Controller()
-        if not controller then
-            Sims2Calendar.Notify("calendarbookvacation: no controller found.")
-            return
+function Sims2Calendar.ReportController(add)
+    add("waiting for: guest list " .. tostring(Sims2Calendar.guestPick ~= nil) .. ", party start " ..
+        tostring(Sims2Calendar.partyStart ~= nil) .. ", vacation " .. tostring(Sims2Calendar.vacationBook ~= nil))
+    local pending = Sims2Calendar.pending
+    local armed = Sims2Calendar.armedEvent
+    add("pending event: " .. (pending and Sims2Calendar.EventName(pending.event) or "none") ..
+        ", next event: " .. (armed and Sims2Calendar.EventName(armed) or "none"))
+    local controller = Sims2Calendar.FindController()
+    add("controller object: " .. tostring(controller))
+    if controller then
+        local values = {}
+        for attr = Sims2Calendar.Attr.Request, Sims2Calendar.Attr.VacationNanny do
+            table.insert(values, attr .. "=" .. tostring(GetObjectAttribute(controller, attr)))
         end
-        local all = Sims2Calendar.Try(function()
-            return GlobalObjManager:getObjectIds(ObjectManager.kQuery_All)
-        end)
+        add("attributes: " .. table.concat(values, " "))
+    end
+end
 
-        local count = 0
-        local countAllObjectsInLot = 0
-        local withGuid = 0
-        if type(all) == "table" then
-            for _, id in pairs(all) do
-                local guid = Sims2Calendar.Try(function() return GlobalObjManager:getObjectGUIDFromObjectId(id) end)
-                if guid == tonumber("1318620C", 16) then count = count + 1 end
-                countAllObjectsInLot = countAllObjectsInLot + 1
-                if id == controller then
-                    Sims2Calendar.Notify("controller is in the list, its guid is " .. tostring(guid))
-                end
+function Sims2Calendar.Report()
+    local lines = { "===== calendar report =====" }
+    Sims2Calendar.ReportSection(lines, "Versions", Sims2Calendar.ReportVersions)
+    Sims2Calendar.ReportSection(lines, "Date", Sims2Calendar.ReportDate)
+    Sims2Calendar.ReportSection(lines, "Settings", Sims2Calendar.ReportSettings)
+    Sims2Calendar.ReportSection(lines, "Household", Sims2Calendar.ReportHousehold)
+    Sims2Calendar.ReportSection(lines, "Events", Sims2Calendar.ReportEvents)
+    Sims2Calendar.ReportSection(lines, "Vacations", Sims2Calendar.ReportVacations)
+    Sims2Calendar.ReportSection(lines, "Controller", Sims2Calendar.ReportController)
+    table.insert(lines, "===== end of report =====")
+    local text = table.concat(lines, "\n")
+    if Sims2Calendar.AppendLog(Sims2Calendar.LogPath, text) then
+        Sims2Calendar.Notify("report saved in Logs\\Calendar\\calendar.log")
+    elseif Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, text) then
+        Sims2Calendar.Notify("report saved in Logs\\Sims2Calendar.log")
+    else
+        Sims2Calendar.Notify("the report could not be saved.")
+    end
+end
 
-                if guid then withGuid = withGuid + 1 end
-            end
-        end
-        Sims2Calendar.Notify("Number of Objects: " ..
-            count .. "\n All ObjectIds In lot: " .. countAllObjectsInLot .. "\n With Guid: " .. withGuid)
+function Sims2Calendar.ResetController()
+    Sims2Calendar.guestPick = nil
+    Sims2Calendar.partyStart = nil
+    Sims2Calendar.vacationBook = nil
+    Sims2Calendar.pending = nil
+    Sims2Calendar.armedEvent = nil
+    Sims2Calendar.scheduleController = nil
+    Sims2Calendar.controllerId = nil
+    Sims2Calendar.controllerCreated = false
+    local controller = Sims2Calendar.FindController()
+    if controller then
+        SetObjectAttribute(controller, Sims2Calendar.Attr.Armed, 0)
+        SetObjectAttribute(controller, Sims2Calendar.Attr.Request, 0)
+        SetObjectAttribute(controller, Sims2Calendar.Attr.Stage, 0)
+        SetObjectArray(controller, Sims2Calendar.GuestArray, {})
+        Sims2Calendar.ClearVacation(controller)
+    end
+end
 
-        local sims = Sims2Calendar.HouseholdSims(Sims2Calendar.GetToday())
-        local simTestnId = nil
-        local booker = nil
-        for index = 1, table.getn(sims) do
-            if Sims2Calendar.IsAtLeast(sims[index], Sims2Calendar.Ages.teen) then
-                simTestnId = sims[index].nid
-                booker = sims[index]
-                break
-            end
-        end
-        if simTestnId then
-            Sims2Calendar.Notify("Booking as " .. tostring(booker.name) .. " (" .. booker.nid .. ")")
-            local family = Sims2Calendar.PersonField(simTestnId, "family number") or
-                Sims2Calendar.Global("Current Family")
-            Sims2Calendar.Notify("Test sim found: " .. tostring(simTestnId) .. ", family " .. tostring(family) ..
-                "\nSetting Attributes")
-            local ok, problem = Sims2Calendar.BookVacation(simTestnId, function(booking)
-                if not booking then
-                    Sims2Calendar.Notify("Vacation not booked")
-                    return
-                end
-                Sims2Calendar.Notify("Booked: hood " .. booking.hood .. ", lot " .. booking.lot .. ", §" ..
-                    (booking.priceDiv * 10000 + booking.priceMod) ..
-                    ", " .. booking.length .. " days, nanny " .. booking.nanny ..
-                    ", travellers " .. table.concat(Sims2Calendar.SimNames(booking.travellers), ", "))
-                local today = Sims2Calendar.GetToday()
-                booking.dayNumber = today.dayNumber + 1
-                Sims2Calendar.AddVacation(today, booking)
-                Sims2Calendar.Notify("Saved for tomorrow (day " .. booking.dayNumber .. ")")
+function Sims2Calendar.Reset()
+    pcall(Sims2Calendar.WatchVacationBooking)
+    Sims2Calendar.ResetController()
+    Sims2Calendar.SafeSync()
+    local controller = Sims2Calendar.FindController()
+    local request = controller and GetObjectAttribute(controller, Sims2Calendar.Attr.Request)
+    Sims2Calendar.Notify("Calendar was reset. Controller request: " .. tostring(request or "no controller on this lot"))
+end
+
+function Sims2Calendar.ClearNextVacation(family, refunded)
+    local today = Sims2Calendar.GetToday()
+    if today.family ~= family then
+        return
+    end
+    local vacations = Sims2Calendar.LoadVacations(today)
+    local leaving = 0
+    for index = 1, table.getn(vacations) do
+        local vacation = vacations[index]
+        if vacation.handedOff == 1 and not Sims2Calendar.VacationPhone(today, vacation) then
+            Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
+        elseif vacation.handedOff == 1 and vacation.dayNumber <= today.dayNumber then
+            leaving = leaving + 1
+        else
+            local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
+                Sims2Calendar.ClearNextVacation(family, refunded + Sims2Calendar.VacationPrice(vacation))
             end)
-            if not ok then
-                Sims2Calendar.Notify(problem)
+            if not started then
+                Sims2Calendar.Notify("not every vacation was removed: " .. tostring(problem))
             end
-        end
-    end)
-    if not ok then
-        Sims2Calendar.Notify("calendarbookvacation failed: " .. tostring(problem))
-    end
-end
-
-function Sims2Calendar.TestCalendarController()
-    local ok, problem = pcall(function()
-        local controller = Sims2Calendar.FindController()
-        local raw = Sims2Calendar.Try(function()
-            return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID,
-                Sims2Calendar.ControllerGuid)
-        end)
-        local rawText = ""
-        if type(raw) == "table" then
-            for key, value in pairs(raw) do
-                rawText = rawText .. tostring(key) .. "=" .. tostring(value) .. " "
-            end
-        end
-        local text = "lookup {" .. rawText .. "} controller " .. tostring(controller)
-        if controller then
-            text = text .. " named " .. tostring(Sims2Calendar.Try(function() return GetObjectName(controller) end)) ..
-                ", stage " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.Stage))
-            text = text .. ", request " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.Request)) ..
-                ", title " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.Title)) ..
-                ", arrays " .. tostring(Sims2Calendar.Try(function() return GetNumObjectArrays(controller) end)) ..
-                ", guests " .. table.concat(Sims2Calendar.NumberList(Sims2Calendar.Try(function()
-                    return GetObjectArrayCopy(controller, Sims2Calendar.GuestArray)
-                end)), ",")
-            text = text .. ", Vacation Attr: \n" ..
-                ", HoodId: " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationNeighborHoodId)) ..
-                ", LotId: " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationLotId)) ..
-                ", PaidAmount MOD: " ..
-                tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationPaidAmountMOD)) ..
-                ", PaidAmount DIV: " ..
-                tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationPaidAmountDIV)) ..
-                ", Length DIV: " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationLength)) ..
-                ", Nanny: " .. tostring(GetObjectAttribute(controller, Sims2Calendar.Attr.VacationNanny)) ..
-                ", Travellers: " .. table.concat(Sims2Calendar.SimNames(Sims2Calendar.Try(function()
-                    return GetObjectArrayCopy(controller, Sims2Calendar.TravellerArray)
-                end)), ",")
-
-            Sims2Calendar.ClearVacation(controller)
-            SetObjectAttribute(controller, Sims2Calendar.Attr.Request, 0)
-        end
-        text = text .. ", waiting " .. tostring(Sims2Calendar.guestPick ~= nil or Sims2Calendar.partyStart ~= nil) ..
-            ", watcher " .. tostring(Sims2Calendar.controllerCallback)
-        Sims2Calendar.guestPick = nil
-        Sims2Calendar.partyStart = nil
-        Sims2Calendar.vacationBook = nil
-        local today = Sims2Calendar.GetToday()
-        local vacations = Sims2Calendar.LoadVacations(today)
-        for index = 1, table.getn(vacations) do
-            Sims2Calendar.RemoveVacation(today, vacations[index].dayNumber)
-        end
-        text = text .. ", removed " .. table.getn(vacations) .. " stored vacations"
-        Sims2Calendar.Notify(text .. ". Cleared.")
-    end)
-    if not ok then
-        Sims2Calendar.Notify("calendarcontroller failed: " .. tostring(problem))
-    end
-end
-
-RegisterCheat("calendarcontroller",
-    "calendarcontroller: Shows the calendar controller's state and clears a stuck guest list.", function()
-        Sims2Calendar.TestCalendarController()
-    end)
-
-
-RegisterCheat("calendarstart", "calendarstart: Starts today's planned event now (test).", function()
-    local ok, problem = pcall(function()
-        local today = Sims2Calendar.GetToday()
-        local event = Sims2Calendar.EventOnDay(Sims2Calendar.LoadEvents(today), today.family, today.dayNumber)
-        if not event then
-            Sims2Calendar.Notify("no event is planned for today.")
             return
         end
-        local started, why = Sims2Calendar.StartParty(event, function(success)
-            if success then
-                Sims2Calendar.Notify(event.hostName .. " is starting the " .. Sims2Calendar.EventName(event) .. ".")
-            else
-                Sims2Calendar.Notify("the game refused to start the " .. Sims2Calendar.EventName(event) .. ".")
-            end
-        end)
-        if not started then
-            Sims2Calendar.Notify("could not start the event: " .. tostring(why))
+    end
+    local text = "the calendar was cleared. §" .. refunded .. " was refunded."
+    if leaving > 0 then
+        text = text .. " The vacation that leaves today was kept."
+    end
+    Sims2Calendar.Notify(text)
+end
+
+function Sims2Calendar.Clear()
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook then
+        Sims2Calendar.Notify("the calendar is busy. Try again in a moment, or use calendarreset first.")
+        return
+    end
+    if not Sims2UI.Confirm("Clear Calendar",
+            "Remove every planned event and vacation of this household? Vacations are refunded.") then
+        return
+    end
+    local today = Sims2Calendar.GetToday()
+    local events = Sims2Calendar.LoadEvents(today)
+    for index = 1, table.getn(events) do
+        Sims2Calendar.RemoveEvent(today, events[index].dayNumber)
+    end
+    Sims2Calendar.ResetController()
+    Sims2Calendar.SafeSync()
+    Sims2Calendar.ClearNextVacation(today.family, 0)
+end
+
+function Sims2Calendar.RunOnLot(action)
+    Sims2Calendar.Run(function()
+        local problem = Sims2Calendar.LotProblem()
+        if problem then
+            Sims2Calendar.Notify(problem)
+            return
         end
+        action()
     end)
+end
+
+RegisterCheat("calendarreport", "calendarreport: Saves the calendar's state to the log, for bug reports.", function()
+    local ok, problem = pcall(Sims2Calendar.Report)
     if not ok then
-        Sims2Calendar.Notify("calendarstart failed: " .. tostring(problem))
+        Sims2Calendar.Log("report failed: " .. tostring(problem))
     end
 end)
+
+RegisterCheat("calendarreset", "calendarreset: Gets a stuck calendar working again. Keeps events and vacations.",
+    function()
+        Sims2Calendar.RunOnLot(Sims2Calendar.Reset)
+    end)
+
+RegisterCheat("calendarclear", "calendarclear: Removes all planned events and vacations and refunds the vacations.",
+    function()
+        Sims2Calendar.RunOnLot(Sims2Calendar.Clear)
+    end)

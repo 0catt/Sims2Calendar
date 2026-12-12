@@ -52,6 +52,12 @@ Sims2Calendar.Images = {
         privateSchool = { image = "{7f2dcbc6,00000001}", width = 36, height = 36 },
         vacation = { image = "{499db772,ca1e5025}", width = 40, height = 44 }
     },
+    headerSeasonIcons = {
+        [0] = "{499db772,dafe0103}",
+        [1] = "{499db772,dafe0101}",
+        [2] = "{499db772,dafe0102}",
+        [3] = "{499db772,dafe0104}",
+    },
     seasonIcons = {
         "Sims2Calendar/assets/flower_spring_30_faded.png",
         "Sims2Calendar/assets/sun_summer_40_faded.png",
@@ -222,10 +228,31 @@ function Sims2Calendar.SideLine(L, index, sideWidth)
         children = children })
 end
 
+Sims2Calendar.PlanBlocked = {
+    past = "This day has already passed",
+    event = "There is already an event on this day",
+    vacation = "There is a vacation booked for this day",
+    late = "It's too late to plan an event for today",
+}
+
+Sims2Calendar.BookBlocked = {
+    past = "This day has already passed",
+    event = "There is an event planned for this day",
+    vacation = "There is already a vacation booked for this day",
+}
+
+function Sims2Calendar.AddBlockedTips(L, group, name, reasons, sideWidth)
+    for reason, text in pairs(reasons) do
+        table.insert(group, L.Tip({ id = name .. reason, x = sideWidth - 38, y = 8, width = 30, height = 30,
+            tip = text, visible = false }))
+    end
+    return group
+end
+
 function Sims2Calendar.PlanGroup(L, grid, sideWidth, inner)
     local images = Sims2Calendar.Images
-    return L.Group({ id = "planGroup", height = Sims2Calendar.PlanHeight, children = {
-        L.Image({ id = "planIcon", x = 8, y = 0, width = 40, height = 44, image = "Sims2Calendar/assets/party.png",
+    return L.Group({ id = "planGroup", height = Sims2Calendar.PlanHeight, children = Sims2Calendar.AddBlockedTips(L, {
+        L.Image({ id = "planIcon", x = 8, y = 0, width = 40, height = 44, image = "{499db772,ca1e5026}",
             edge = false }),
         L.Text({ id = "planLabel", x = 54, y = 8, width = inner - 84, height = 30,
             text = "Plan Event", font = "GenSubHeader", align = "leftcenter", wrapped = false }),
@@ -233,12 +260,12 @@ function Sims2Calendar.PlanGroup(L, grid, sideWidth, inner)
             tip = "Plan Event", image = images.plus, showCaption = false }),
         L.Button({ id = "planDisabled", x = sideWidth - 38, y = 8, width = 30, height = 30, text = "Plan Event",
             image = images.plus, showCaption = false, enabled = false, visible = false }),
-    } })
+    }, "planBlocked_", Sims2Calendar.PlanBlocked, sideWidth) })
 end
 
 function Sims2Calendar.VacationGroup(L, grid, sideWidth, inner)
     local images = Sims2Calendar.Images
-    return L.Group({ id = "vacationGroup", height = Sims2Calendar.PlanHeight, children = {
+    return L.Group({ id = "vacationGroup", height = Sims2Calendar.PlanHeight, children = Sims2Calendar.AddBlockedTips(L, {
         L.Image({ id = "vacationIcon", x = 8, y = 0, width = 40, height = 44, image = "{499db772,acdc3064}",
             edge = false }),
         L.Text({ id = "vacationLabel", x = 54, y = 8, width = inner - 84, height = 30,
@@ -247,7 +274,7 @@ function Sims2Calendar.VacationGroup(L, grid, sideWidth, inner)
             tip = "Book Vacation", image = images.plus, showCaption = false, visible = false }),
         L.Button({ id = "vacationDisabled", x = sideWidth - 38, y = 8, width = 30, height = 30, text = "Book Vacation",
             image = images.plus, showCaption = false, enabled = false, visible = false }),
-    } })
+    }, "bookBlocked_", Sims2Calendar.BookBlocked, sideWidth) })
 end
 
 function Sims2Calendar.EventCard(L, grid, sideWidth, inner)
@@ -279,8 +306,10 @@ end
 function Sims2Calendar.VacationCard(L, grid, sideWidth, inner)
     local children = {
         L.Separator({ x = 8, y = 0, width = inner }),
-        L.Text({ id = "vacationTitle", x = 8, y = 12, width = inner, height = 26,
+         L.Text({ id = "vacationTitle", x = 8, y = 12, width = sideWidth - 52, height = 26,
             font = "GenSubHeader", wrapped = false }),
+        L.Button({ id = "cancelVacation", x = sideWidth - 38, y = 12, width = 30, height = 23,
+            text = "Cancel Vacation", tip = "Cancel Vacation", image = Sims2Calendar.Images.trash, showCaption = false }),
         L.Image({ id = "vacationDest_0", x = 8, y = 42, width = 40, height = 44,
             image = Sims2Calendar.Images.scheduleIcons.vacation.image, visible = false, edge = false }),
         L.Text({ id = "vacationBookerName", x = 60, y = 42, width = sideWidth - 70, height = 20, wrapped = false }),
@@ -319,13 +348,23 @@ function Sims2Calendar.AddSidePanel(L, grid, season, children)
     table.insert(side, Sims2Calendar.EventCard(L, grid, sideWidth, inner))
     table.insert(side, Sims2Calendar.VacationGroup(L, grid, sideWidth, inner))
     table.insert(side, Sims2Calendar.VacationCard(L, grid, sideWidth, inner))
-    table.insert(children, L.Text({ id = "season", x = sideLeft, y = 20, width = sideWidth, height = 24,
-        font = "GenSubHeader", align = "leftcenter", wrapped = false }))
-    table.insert(children, L.Text({ id = "weekday", x = sideLeft, y = 42, width = sideWidth, height = 30,
-        font = "GenHeader", align = "leftcenter", wrapped = false }))
-    table.insert(children, L.Text({ id = "selectedDay", x = sideLeft, y = 72, width = sideWidth, height = 26 }))
+    table.insert(children, L.Text({ id = "weekday", x = sideLeft, y = 34, width = sideWidth, height = 30,
+        font = "GenHeader", align = "center", wrapped = false }))
+    table.insert(children, L.Text({ id = "season", x = sideLeft, y = 64, width = sideWidth, height = 24,
+        font = "GenSubHeader", align = "center", wrapped = false }))
+    for index = 0, Sims2Calendar.SeasonCount - 1 do
+        table.insert(children, L.Image({ id = "headerSeason_" .. index, x = sideLeft + 8, y = 39, width = 40, height = 44,
+            image = Sims2Calendar.Images.headerSeasonIcons[index], edge = false, visible = false }))
+        table.insert(children, L.Tip({ id = "headerSeasonTip_" .. index, x = sideLeft + 8, y = 39, width = 40, height = 44,
+            tip = Sims2Calendar.SeasonNames[index], visible = false }))
+    end
     table.insert(children, L.Image({ id = "sideCard", x = sideLeft, y = sideTop, width = sideWidth,
         height = sideBottom - sideTop, image = Sims2Calendar.SeasonImage(season, "card", Sims2Calendar.Images.card) }))
+    local iconSize = Sims2Calendar.SeasonIconFullSize
+    if season then
+        table.insert(children, L.Image({ x = sideLeft + 6, y = sideBottom - iconSize, width = iconSize,
+            height = iconSize, image = Sims2Calendar.Images.seasonIcons[season + 1], edge = false }))
+    end
     table.insert(children, L.Stack({ x = sideLeft, y = stackTop, gap = gap, children = side }))
     local barLeft = sideLeft + sideWidth + math.floor((grid.left - sideLeft - sideWidth - Sims2UI.Layout.ScrollWidth) / 2)
     table.insert(children, L.Scroll({ id = "sideScroll", x = barLeft, y = sideTop, height = sideBottom - sideTop,
@@ -459,6 +498,8 @@ function Sims2Calendar.BuildCalendarLayout(sims, today)
     local children = {
         L.Text({ id = "title", x = 24, y = 18, width = grid.width - 48, height = 37, text = "Calendar",
             font = "GenHeader", align = "centertop", wrapped = false }),
+        L.Text({ x = grid.width - 184, y = grid.height - 36, width = 160, height = 24,
+            text = "v" .. Sims2Calendar.Version, font = "DefaultFont11", align = "rightcenter", wrapped = false }),
     }
     Sims2Calendar.AddSidePanel(L, grid, season, children)
     Sims2Calendar.AddDayHeaders(L, grid, children)
@@ -475,8 +516,39 @@ Sims2Calendar.HostsPerRow = 6
 Sims2Calendar.HostTile = 64
 Sims2Calendar.HostThumbnailInset = 6
 
+
+--- the sim thumbnail tiles
+function Sims2Calendar.AddSimTiles(L, children, names, windowWidth, top)
+    local images = Sims2Calendar.Images
+    local middle = math.floor(windowWidth / 2)
+    local tile = Sims2Calendar.HostTile
+    local inset = Sims2Calendar.HostThumbnailInset
+    local gap = 14
+    local rowHeight = tile + 30
+    local perRow = Sims2Calendar.HostsPerRow
+    local count = table.getn(names)
+    local rows = math.max(1, math.floor((count + perRow - 1) / perRow))
+    for index = 1, count do
+        local row = math.floor((index - 1) / perRow)
+        local inRow = math.min(perRow, count - row * perRow)
+        local rowLeft = middle - math.floor((inRow * tile + (inRow - 1) * gap) / 2)
+        local left = rowLeft + math.mod(index - 1, perRow) * (tile + gap)
+        local tileTop = top + row * rowHeight
+        table.insert(children, L.Image({ id = "hostCard_" .. index, x = left, y = tileTop, width = tile,
+            height = tile, image = images.card }))
+        table.insert(children, L.Image({ id = "hostSelected_" .. index, x = left, y = tileTop, width = tile,
+            height = tile, image = images.selected, visible = false }))
+        table.insert(children, L.Image({ id = "hostThumbnail_" .. index, x = left + inset, y = tileTop + inset,
+            width = tile - inset * 2, height = tile - inset * 2, edge = false }))
+        table.insert(children, L.Button({ id = "host_" .. index, x = left, y = tileTop, width = tile,
+            height = tile, text = names[index], tip = names[index], image = false }))
+        table.insert(children, L.Text({ id = "hostName_" .. index, x = left - 7, y = tileTop + tile + 3,
+            width = tile + 14, height = 20, text = names[index], align = "center", wrapped = false }))
+    end
+    return top + rows * rowHeight
+end
+
 function Sims2Calendar.BuildAddEventLayout(hostNames)
-    local hostCount = table.getn(hostNames)
     local L = Sims2UI.Layout
     local images = Sims2Calendar.Images
     local windowWidth = 600
@@ -493,31 +565,7 @@ function Sims2Calendar.BuildAddEventLayout(hostNames)
             font = "GenSubHeader", align = "center", wrapped = false }),
     }
 
-    local tile = Sims2Calendar.HostTile
-    local inset = Sims2Calendar.HostThumbnailInset
-    local hostGap = 14
-    local rowHeight = tile + 30
-    local perRow = Sims2Calendar.HostsPerRow
-    local hostRows = math.max(1, math.floor((hostCount + perRow - 1) / perRow))
-    for index = 1, hostCount do
-        local row = math.floor((index - 1) / perRow)
-        local inRow = math.min(perRow, hostCount - row * perRow)
-        local rowLeft = middle - math.floor((inRow * tile + (inRow - 1) * hostGap) / 2)
-        local left = rowLeft + math.mod(index - 1, perRow) * (tile + hostGap)
-        local top = 154 + row * rowHeight
-        table.insert(children, L.Image({ id = "hostCard_" .. index, x = left, y = top, width = tile, height = tile,
-            image = images.card }))
-        table.insert(children, L.Image({ id = "hostSelected_" .. index, x = left, y = top, width = tile,
-            height = tile, image = images.selected, visible = false }))
-        table.insert(children, L.Image({ id = "hostThumbnail_" .. index, x = left + inset, y = top + inset,
-            width = tile - inset * 2, height = tile - inset * 2, edge = false }))
-        table.insert(children, L.Button({ id = "host_" .. index, x = left, y = top, width = tile, height = tile,
-            text = hostNames[index], tip = hostNames[index], image = false }))
-        table.insert(children, L.Text({ id = "hostName_" .. index, x = left - 7, y = top + tile + 3,
-            width = tile + 14, height = 20, text = hostNames[index], align = "center", wrapped = false }))
-    end
-    local typesTop = 154 + hostRows * rowHeight + 10
-
+    local typesTop = Sims2Calendar.AddSimTiles(L, children, hostNames, windowWidth, 154) + 10
     local function Picker(label, top, previousId, valueId, nextId, previousTip, nextTip, halfWidth)
         table.insert(children, L.Text({ id = label .. "Label", x = 24, y = top, width = textWidth, height = 24,
             text = label, font = "GenSubHeader", align = "center", wrapped = false }))
@@ -547,4 +595,21 @@ function Sims2Calendar.BuildAddEventLayout(hostNames)
     local hourBottom = timeRow + 30
     return L.Window({ width = windowWidth, height = hourBottom + 62, children = children, accept = "save",
         acceptTip = "Save Event" })
+end
+
+function Sims2Calendar.BuildBookerLayout(names)
+    local L = Sims2UI.Layout
+    local windowWidth = 600
+    local textWidth = windowWidth - 48
+    local children = {
+        L.Text({ id = "title", x = 24, y = 18, width = textWidth, height = 37, text = "Book Vacation",
+            font = "GenHeader", align = "centertop", wrapped = false }),
+        L.Text({ id = "date", x = 24, y = 60, width = textWidth, height = 28, font = "GenSubHeader",
+            align = "center", wrapped = false }),
+        L.Text({ id = "hostLabel", x = 24, y = 92, width = textWidth, height = 24, text = "Who is booking it?",
+            font = "GenSubHeader", align = "center", wrapped = false }),
+    }
+    local bottom = Sims2Calendar.AddSimTiles(L, children, names, windowWidth, 124)
+    return L.Window({ width = windowWidth, height = bottom + 62, children = children, accept = "save",
+        acceptTip = "Choose Destination" })
 end

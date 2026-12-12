@@ -34,6 +34,8 @@ Sims2Calendar.Code = {
     BookVacation = 7,
     Booked = 8,
     NotBooked = 9,
+    CancelVacation = 10,
+    Refunded = 11,
 }
 
 Sims2Calendar.GuestArray = 0
@@ -140,6 +142,8 @@ function Sims2Calendar.RemoveController(controller)
     return true
 end
 
+
+--- Finds/creates the controller on the lot and returns it 
 function Sims2Calendar.Controller()
     local controller = Sims2Calendar.FindController()
     if controller then
@@ -226,6 +230,42 @@ function Sims2Calendar.BookVacation(bookerNid, done)
     return true
 end
 
+function Sims2Calendar.RefundVacation(today, vacation, done)
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or --checks if the controller is "free"
+        (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
+        return false, "the calendar controller is busy, try again in a moment."
+    end
+    local simObject = nil
+    local members = Sims2Calendar.FamilyMembers(today.family)
+    for index = 1, table.getn(members) do
+        local nid = members[index]
+        local object = Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end)
+        if type(object) == "number" and object > 0 and (not simObject or nid == vacation.booker) then
+            simObject = object
+        end
+    end
+    if not simObject then
+        return false, "nobody from the household is on the lot."
+    end
+    local controller = Sims2Calendar.Controller()
+    if not controller then
+        return false, "could not create the calendar controller. Is sims2calendar.package installed?"
+    end
+    local attr = Sims2Calendar.Attr
+    Sims2Calendar.ClearVacation(controller)
+    SetObjectAttribute(controller, attr.VacationSimBookerObject, simObject)
+    SetObjectAttribute(controller, attr.VacationPaidAmountDIV, vacation.priceDiv)
+    SetObjectAttribute(controller, attr.VacationPaidAmountMOD, vacation.priceMod)
+    SetObjectAttribute(controller, attr.Request, Sims2Calendar.Code.CancelVacation)
+    Sims2Calendar.vacationBook = { controller = controller, refund = true, done = done }
+    Sims2Calendar.StartWatching()
+    return true
+end
+
+
+--- Watches the controller for by looking at the request number, if its 0 means its "free"
+--- Handles cleanup after the controller is "finished"
+--- handles the refund (code 11) and resets the controllers request
 function Sims2Calendar.WatchVacationBooking()
     local book = Sims2Calendar.vacationBook
     if not book then
@@ -233,6 +273,15 @@ function Sims2Calendar.WatchVacationBooking()
     end
     local controller = book.controller
     local result = GetObjectAttribute(controller, Sims2Calendar.Attr.Request)
+    if book.refund then
+        if result == Sims2Calendar.Code.Refunded then
+            Sims2Calendar.vacationBook = nil
+            Sims2Calendar.ClearVacation(controller)
+            SetObjectAttribute(controller, Sims2Calendar.Attr.Request, 0)
+            book.done()
+        end
+        return
+    end
     if result ~= Sims2Calendar.Code.Booked and result ~= Sims2Calendar.Code.NotBooked then
         return
     end

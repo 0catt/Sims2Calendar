@@ -475,6 +475,14 @@ end
 
 Sims2Calendar.LiveUpdateFrames = 60
 
+function Sims2Calendar.PartyTimeUp()
+    if Sims2Calendar.Global("Paused") ~= 0 then
+        return false
+    end
+    local found, party = pcall(Sims2Calendar.OngoingParty)
+    return found and party ~= nil and party.started and type(party.minutesLeft) == "number" and party.minutesLeft <= 0
+end
+
 function Sims2Calendar.TickCalendar()
     local live = Sims2Calendar.liveCalendar
     if not live then
@@ -489,6 +497,12 @@ function Sims2Calendar.TickCalendar()
         return
     end
     if Sims2Calendar.loadedLot and not Sims2Calendar.SameLot() then
+        return
+    end
+    if Sims2Calendar.PartyTimeUp() then
+        Sims2Calendar.liveCalendar = nil
+        Sims2Calendar.Log("the party's time is up, closing the calendar so the game can end it")
+        Sims2UI.Close(live.window)
         return
     end
     live.update(live.window)

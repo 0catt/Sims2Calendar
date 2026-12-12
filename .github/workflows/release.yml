@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $line = Select-String -Path lua/Sims2Calendar/core.lua -Pattern 'Sims2Calendar.Version = "([^"]+)"'
+          $version = $line.Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match core.lua ($version)"
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "Sims2Calendar-v${{ steps.version.outputs.version }}"
+          $stage = "stage"
+          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets", "$stage/Downloads", "$stage/Logs/Calendar" | Out-Null
+          Copy-Item lua/Sims2Calendar/*.lua "$stage/Lua/Sims2Calendar/"
+          Copy-Item assets/*.png "$stage/Lua/Sims2Calendar/assets/"
+          Copy-Item simpe/sims2calendar.package "$stage/Downloads/"
+          Push-Location $stage
+          7z a "../$name.zip" Lua Downloads Logs
+          Pop-Location
+          "ZIP=$name.zip" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP }}
+          path: ${{ env.ZIP }}
+
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: ${{ env.ZIP }}

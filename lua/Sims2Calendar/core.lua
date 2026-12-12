@@ -1,4 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
+Sims2Calendar.Version = "1.0.0-rc1"
 
 
 function Sims2Calendar.MissingFile()

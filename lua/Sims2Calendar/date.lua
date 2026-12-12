@@ -161,6 +161,7 @@ function Sims2Calendar.DayAt(today, offset)
     if today.held then
         day.season = today.season
         day.position = today.dayIndex
+        day.length = today.length
         return day
     end
     local season = today.season
@@ -173,11 +174,23 @@ function Sims2Calendar.DayAt(today, offset)
     end
     while position < 0 do
         season = Sims2Calendar.Wrap(season - 1, Sims2Calendar.SeasonCount)
-        position = position + today.lengths[season]
+        length = today.lengths[season]
+        position = position + length
     end
     day.season = season
     day.position = position
+    day.length = length
     return day
+end
+
+function Sims2Calendar.DayTitle(day)
+    if day.offset == 0 then
+        return "Today"
+    end
+    if day.offset == 1 then
+        return "Tomorrow"
+    end
+    return Sims2Calendar.WeekdayNames[day.weekday]
 end
 
 function Sims2Calendar.DayName(day)

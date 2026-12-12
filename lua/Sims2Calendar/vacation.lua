@@ -132,19 +132,23 @@ function Sims2Calendar.RemindVacation(vacation)
 end
 
 --- helper function checks for the vacation phone object on lot
-function Sims2Calendar.VacationPhoneOnLot()
+function Sims2Calendar.VacationPhone(today, vacation)
     local ids = Sims2Calendar.Try(function()
         return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.VacationPhoneGuid)
     end)
     if type(ids) ~= "table" then
-        return false
+        return nil
     end
+    local attr = Sims2Calendar.PhoneAttr
+    local daysAway = vacation.dayNumber - today.dayNumber
+    local weekday = Sims2Calendar.Wrap(GetSimulatorGlobal(Sims2Calendar.WeekdayGlobal) + daysAway, 7)
     for _, id in pairs(ids) do
-        if GetObjectAttribute(id, Sims2Calendar.PhoneAttr.scheduled) == 1 then
-            return true
+        if GetObjectAttribute(id, attr.scheduled) == 1 and GetObjectAttribute(id, attr.dayOfWeek) == weekday and
+            GetObjectAttribute(id, attr.hood) == vacation.hood then
+            return id
         end
     end
-    return false
+    return nil
 end
 
 --- Check Vacation does the check from when to remove the vacation from the calendar and deliver the handoff to the game
@@ -153,11 +157,15 @@ function Sims2Calendar.CheckVacations(today)
     for index = 1, table.getn(vacations) do
         local vacation = vacations[index] 
         local daysAway = vacation.dayNumber - today.dayNumber
-        if vacation.handedOff == 1 and not Sims2Calendar.VacationPhoneOnLot() then
+       if vacation.handedOff == 1 and not Sims2Calendar.VacationPhone(today, vacation) then
             Sims2Calendar.Log("vacation: " .. tostring(vacation.bookerName) .. "'s vacation is over, removing it")
             Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
         elseif daysAway < 0 then
-            Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
+            if vacation.handedOff == 0 then
+                Sims2Calendar.MissVacation(today, vacation)
+            else
+                Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
+            end
         elseif daysAway == 1 and today.hour >= Sims2Calendar.VacationReminderHour then
             if vacation.reminded == 0 then
                 Sims2Calendar.RemindVacation(vacation)
@@ -169,9 +177,33 @@ function Sims2Calendar.CheckVacations(today)
             if today.hour < Sims2Calendar.VacationStartHour then
                 Sims2Calendar.HandOverVacation(vacation, daysAway)
             else
-                Sims2Calendar.Log("vacation: " .. tostring(vacation.bookerName) .. "'s vacation was missed")
+                Sims2Calendar.MissVacation(today, vacation)
             end
         end
+    end
+end
+
+function Sims2Calendar.CancelVacation(today, vacation, done)
+    return Sims2Calendar.RefundVacation(today, vacation, function()
+        local phone = Sims2Calendar.VacationPhone(Sims2Calendar.GetToday(), vacation)
+        if vacation.handedOff == 1 and phone then
+            GlobalObjManager:removeObjectInstance(phone)
+        end
+        Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
+        Sims2Calendar.Log("vacation: cancelled and refunded " .. Sims2Calendar.VacationPrice(vacation))
+        done()
+    end)
+end
+
+
+--- cases when the handoff, eg: booker is not on the lot.
+function Sims2Calendar.MissVacation(today, vacation)
+    local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
+        Sims2Calendar.Notify(tostring(vacation.bookerName) .. "'s vacation was missed, so §" ..
+            Sims2Calendar.VacationPrice(vacation) .. " was refunded.")
+    end)
+    if not started then
+        Sims2Calendar.Log("vacation: missed, the refund will be tried again: " .. tostring(problem))
     end
 end
 

@@ -149,6 +149,12 @@ table.insert(Sims2UISettingsQueue, {
         OnClick = function(window, control)
             if control == "calAlignSeasons" then
                 Sims2Calendar.Run(Sims2Calendar.AlignSeasonsNow)
+            elseif control == "calReport" then
+                Sims2Calendar.Run(Sims2Calendar.Report)
+            elseif control == "calReset" then
+                Sims2Calendar.RunOnLot(Sims2Calendar.Reset)
+            elseif control == "calClear" then
+                Sims2Calendar.RunOnLot(Sims2Calendar.Clear)
             end
         end,
     },

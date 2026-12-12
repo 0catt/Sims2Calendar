@@ -94,6 +94,36 @@ function Sims2Calendar.FirstEventHour(today, day)
     return first
 end
 
+function Sims2Calendar.PlanBlockedBy(today, day, hasEvent, hasVacation)
+    if day.offset < 0 then
+        return "past"
+    elseif hasEvent then
+        return "event"
+    elseif hasVacation then
+        return "vacation"
+    elseif Sims2Calendar.FirstEventHour(today, day) == nil then
+        return "late"
+    end
+    return nil
+end
+
+function Sims2Calendar.BookBlockedBy(day, hasEvent, hasVacation)
+    if day.offset < 0 then
+        return "past"
+    elseif hasVacation then
+        return "vacation"
+    elseif hasEvent then
+        return "event"
+    end
+    return nil
+end
+
+function Sims2Calendar.ShowBlockedTip(view, name, reasons, blocked)
+    for reason in pairs(reasons) do
+        view:Show(name .. reason, reason == blocked)
+    end
+end
+
 function Sims2Calendar.AddPanel(view, today, events, vacations, day)
     local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
     local ongoing = nil
@@ -101,11 +131,11 @@ function Sims2Calendar.AddPanel(view, today, events, vacations, day)
         local ok, party = pcall(Sims2Calendar.OngoingParty)
         ongoing = ok and party or nil
     end
-    local canPlan = event == nil and ongoing == nil and Sims2Calendar.FirstEventHour(today, day) ~= nil and
-        Sims2Calendar.VacationOnDay(vacations, day.dayNumber) == nil
-    view:Text("selectedDay", Sims2Calendar.DayName(day))
-    view:Show("plan", canPlan)
-    view:Show("planDisabled", not canPlan)
+    local blocked = Sims2Calendar.PlanBlockedBy(today, day, event ~= nil or ongoing ~= nil,
+        Sims2Calendar.VacationOnDay(vacations, day.dayNumber) ~= nil)
+    view:Show("plan", blocked == nil)
+    view:Show("planDisabled", blocked ~= nil)
+    Sims2Calendar.ShowBlockedTip(view, "planBlocked_", Sims2Calendar.PlanBlocked, blocked)
 
     local thumbnailGuid = nil
     if ongoing then
@@ -165,11 +195,12 @@ function Sims2Calendar.AddVacationPanel(view, today, events, vacations, day)
     for type in pairs(Sims2Calendar.VacationDestinations) do
         view:Show("vacationDest_" .. type, destination ~= nil and type == hoodType)
     end
-    local canBook = vacation == nil and day.offset >= 0 and
-        Sims2Calendar.EventOnDay(events, today.family, day.dayNumber) ==
-        nil -- check for when the vacation button is enabled, when there is no existing vacation or no events on that day.
-    view:Show("vacation", canBook)
-    view:Show("vacationDisabled", not canBook)
+    local blocked = Sims2Calendar.BookBlockedBy(day, Sims2Calendar.EventOnDay(events, today.family, day.dayNumber) ~= nil,
+        vacation ~= nil) -- check for when the vacation button is enabled, when there is no existing vacation or no events on that day.
+    view:Show("vacation", blocked == nil)
+    view:Show("vacationDisabled", blocked ~= nil)
+    Sims2Calendar.ShowBlockedTip(view, "bookBlocked_", Sims2Calendar.BookBlocked, blocked)
+    view:Show("cancelVacation", vacation ~= nil and day.offset > 0)
     return vacation ~= nil
 end
 
@@ -362,9 +393,6 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
     end
 
     view:Text("title", "Calendar")
-    view:Text("season",
-        Sims2Calendar.SeasonNames[today.season] .. ", day " .. (today.dayIndex + 1) .. " of " .. today.length)
-    view:Text("weekday", Sims2Calendar.WeekdayNames[today.weekday])
 
     for column = 0, Sims2Calendar.WeekLength - 1 do
         view:Text("header_" .. column, Sims2Calendar.WeekdayShort[column])
@@ -398,6 +426,13 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
     end
 
     local selectedDay = Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, selected.row, selected.column))
+    view:Text("weekday", Sims2Calendar.DayTitle(selectedDay))
+    view:Text("season", Sims2Calendar.SeasonNames[selectedDay.season] .. ", day " .. (selectedDay.position + 1) ..
+        " of " .. selectedDay.length)
+    for index = 0, Sims2Calendar.SeasonCount - 1 do
+        view:Show("headerSeason_" .. index, selectedDay.season == index)
+        view:Show("headerSeasonTip_" .. index, selectedDay.season == index)
+    end
     local hasEvent = Sims2Calendar.AddPanel(view, today, events, vacations, selectedDay)
     local hasVacation = Sims2Calendar.AddVacationPanel(view, today, events, vacations, selectedDay)
     Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent, hasVacation)
@@ -452,21 +487,72 @@ function Sims2Calendar.PickGuestsFor(today, planned, selected)
     end
 end
 
-function Sims2Calendar.BookVacationFor(today, day, selected)
-    local sims = Sims2Calendar.HouseholdSims(today)
-    local booker = nil
-    for index = 1, table.getn(sims) do
-        if Sims2Calendar.IsAtLeast(sims[index], Sims2Calendar.Ages.teen) then
-            booker = sims[index]
-            break
+
+--- who is booking the vacation window 
+function Sims2Calendar.PickBooker(today, day)
+    local sims = {}
+    local names = {}
+    local household = Sims2Calendar.HouseholdSims(today)
+    for index = 1, table.getn(household) do
+        local sim = household[index]
+        if Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and type(sim.objectId) == "number" and
+            sim.objectId > 0 and (day.offset > 0 or Sims2Calendar.IsHome(sim)) then
+            table.insert(sims, sim)
+            table.insert(names, sim.name)
         end
     end
-    if not booker then
-        Sims2Calendar.Notify("nobody in the household is old enough to book a vacation.")
-        Sims2Calendar.OpenCalendar(selected)
-        return
+    if table.getn(sims) == 0 then
+        Sims2Calendar.Notify("nobody at home is old enough to book a vacation.")
+        return nil
     end
-    local started, problem = Sims2Calendar.BookVacation(booker.nid, function(booking)
+    if table.getn(sims) == 1 then
+        return sims[1]
+    end
+
+    local selected = 1
+    local booker = nil
+    local function ShowSelected(window)
+        local view = Sims2Calendar.NewView()
+        for index = 1, table.getn(sims) do
+            view:Show("hostCard_" .. index, index ~= selected)
+            view:Show("hostSelected_" .. index, index == selected)
+        end
+        view:Apply(window)
+    end
+
+    local paused = Sims2Calendar.PauseGame()
+    local ok, problem = Sims2UI.Open(Sims2Calendar.BuildBookerLayout(names), {
+        OnOpen = function(window)
+            local view = Sims2Calendar.NewView()
+            view:Text("date", Sims2Calendar.DayName(day))
+            for index = 1, table.getn(sims) do
+                if sims[index].guid then
+                    view:Thumbnail("hostThumbnail_" .. index, sims[index].guid)
+                end
+            end
+            view:Apply(window)
+            ShowSelected(window)
+        end,
+        OnClick = function(window, control)
+            local _, _, index = string.find(tostring(control), "^host_(%d+)$")
+            if index then
+                selected = tonumber(index)
+                ShowSelected(window)
+            elseif control == "save" then
+                booker = sims[selected]
+                Sims2UI.Close(window)
+            end
+        end,
+    })
+    Sims2Calendar.ResumeGame(paused)
+    if not ok then
+        Sims2Calendar.Notify("the Book Vacation window could not open: " .. tostring(problem))
+    end
+    return booker
+end
+
+function Sims2Calendar.BookVacationFor(today, day, booker, selected)
+   local started, problem = Sims2Calendar.BookVacation(booker.nid, function(booking)
         if booking then
             booking.dayNumber = day.dayNumber
             Sims2Calendar.AddVacation(today, booking)
@@ -486,6 +572,18 @@ function Sims2Calendar.BookVacationFor(today, day, selected)
     end)
     if not started then
         Sims2Calendar.Notify("could not book the vacation: " .. tostring(problem))
+        Sims2Calendar.OpenCalendar(selected)
+    end
+end
+
+function Sims2Calendar.CancelVacationFor(today, vacation, day, selected)
+    local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
+        Sims2Calendar.Notify("the vacation on " .. Sims2Calendar.DayName(day) .. " was cancelled and §" ..
+            Sims2Calendar.VacationPrice(vacation) .. " was refunded.")
+        Sims2Calendar.OpenCalendar(selected)
+    end)
+    if not started then
+        Sims2Calendar.Notify("could not cancel the vacation: " .. tostring(problem))
         Sims2Calendar.OpenCalendar(selected)
     end
 end
@@ -563,8 +661,11 @@ function Sims2Calendar.OpenCalendar(selected)
                 end
             elseif control == "vacation" then
                 local day = SelectedDay()
-                Sims2UI.Close(window)
-                Sims2Calendar.BookVacationFor(state.today, day, state.selected)
+                local booker = Sims2Calendar.PickBooker(state.today, day)
+                if booker then
+                    Sims2UI.Close(window)
+                    Sims2Calendar.BookVacationFor(state.today, day, booker, state.selected)
+                end
             elseif control == "cancelEvent" then
                 local day = SelectedDay()
                 local event = Sims2Calendar.EventOnDay(state.events, state.today.family, day.dayNumber)
@@ -574,6 +675,14 @@ function Sims2Calendar.OpenCalendar(selected)
                     Sims2Calendar.Notify(Sims2Calendar.EventName(event) ..
                         " on " .. Sims2Calendar.DayName(day) .. " was cancelled.")
                     Refresh(window)
+                end
+            elseif control == "cancelVacation" then
+                local day = SelectedDay()
+                local vacation = Sims2Calendar.VacationOnDay(state.vacations, day.dayNumber)
+                if vacation and Sims2UI.Confirm("Cancel Vacation", "Are you sure you want to cancel the booked vacation on " ..
+                        Sims2Calendar.DayName(day) .. "?") then
+                    Sims2UI.Close(window)
+                    Sims2Calendar.CancelVacationFor(state.today, vacation, day, state.selected)
                 end
             end
         end,

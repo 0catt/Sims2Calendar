@@ -181,6 +181,11 @@ function Sims2Calendar.NewHostContext(today, day, sims, household)
     }
 end
 
+function Sims2Calendar.IsHome(sim)
+    local room = Sims2Calendar.Try(function() return GetObjectData(sim.objectId, ObjData.room) end)
+    return room ~= -1
+end
+
 function Sims2Calendar.IsAtLeast(sim, age)
     return type(sim.age) == "number" and sim.age >= age
 end
