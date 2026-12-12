@@ -259,8 +259,13 @@ function Sims2Calendar.ReadResult(controller, now)
     return true
 end
 
+
+--- Keeps the handshake between the controller and the stored events in sync. Missed or Skipped events notifies the user.
+--- Event that are due now are started, upcoming events are armed on the controller with the necessary params
+--- Reads pending results from the controller & skips everything if the controller is busy. 
+--- This is only for events/parties Vacations are handled in TickVacations
 function Sims2Calendar.Sync()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart then
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook then -- necessary check fix for vacationBook because if the controller was busy the result from either of them would be lost.
         return
     end
     if Sims2Calendar.LotProblem() then
@@ -327,7 +332,8 @@ function Sims2Calendar.Sync()
     if not controller then
         return
     end
-    if pending and pending.waitingResult then
+    if pending then
+        Sims2Calendar.Disarm(controller)
         return
     end
     if nextEvent then
@@ -338,7 +344,8 @@ function Sims2Calendar.Sync()
 end
 
 function Sims2Calendar.RemoveIdleController()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.pending or Sims2Calendar.armedEvent then
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or Sims2Calendar.pending or
+        Sims2Calendar.armedEvent then
         return
     end
     if Sims2Calendar.LotProblem() then
@@ -412,7 +419,7 @@ function Sims2Calendar.CheckStarted()
     end
     Sims2Calendar.scheduleFrames = 0
     local controller = Sims2Calendar.scheduleController
-    if not controller or Sims2Calendar.partyStart or Sims2Calendar.guestPick then
+    if not controller or Sims2Calendar.partyStart or Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
         return
     end
     if not Sims2Calendar.pending and not Sims2Calendar.armedEvent then
@@ -451,7 +458,8 @@ function Sims2Calendar.CheckStarted()
     end
     local today = Sims2Calendar.GetToday()
     local now = Sims2Calendar.Minutes(today)
-    if pending.pushed and GetObjectAttribute(controller, Sims2Calendar.Attr.Stage) ~= Sims2Calendar.StageStarting then
+    if pending.pushed and GetObjectAttribute(controller, Sims2Calendar.Attr.Stage) ~= Sims2Calendar.StageStarting and
+        Sims2Calendar.OngoingParty() ~= nil then
         Sims2Calendar.Log("the " .. Sims2Calendar.EventName(pending.event) .. " started")
         Sims2Calendar.FinishPending(today, nil)
         Sims2Calendar.SafeSync()

@@ -32,9 +32,11 @@ Sims2Calendar.SideHeadHeight = 46
 Sims2Calendar.SideLineTop = 4
 Sims2Calendar.PlanHeight = 46
 Sims2Calendar.EventHeight = 98
+Sims2Calendar.VacationCardHeight = 128
 
 Sims2Calendar.Images = {
     card = "{499db772,cb002265}",
+    cardPast = "Sims2Calendar/assets/card_past.png",
     today = "{499db772,a96d0675}",
     selected = "{499db772,ca1e5010}",
     plus = "{499db772,ac76e150}",
@@ -48,6 +50,7 @@ Sims2Calendar.Images = {
         work = { image = "{7f778eb6,00000001}", width = 40, height = 44 },
         school = { image = "{7f647bad,00000001}", width = 36, height = 36 },
         privateSchool = { image = "{7f2dcbc6,00000001}", width = 36, height = 36 },
+        vacation = { image = "{499db772,ca1e5025}", width = 40, height = 44 }
     },
     seasonIcons = {
         "Sims2Calendar/assets/flower_spring_30_faded.png",
@@ -123,13 +126,13 @@ function Sims2Calendar.DayIconVariants()
     return {
         { icon = "birthday", image = icons.birthday },
         { icon = "work", image = icons.work, tip = "Work" },
-        { icon = "school", image = icons.school, tip = "School" },
+        { icon = "vacation", image = icons.vacation, tip = "Vacation" }
     }
 end
 
 function Sims2Calendar.DayIconKind(item)
-    if item.kind == "privateSchool" then
-        return "school"
+    if item.kind == "privateSchool" or item.kind == "school" then
+        return "work"
     end
     return item.kind
 end
@@ -241,7 +244,9 @@ function Sims2Calendar.VacationGroup(L, grid, sideWidth, inner)
         L.Text({ id = "vacationLabel", x = 54, y = 8, width = inner - 84, height = 30,
             text = "Book Vacation", font = "GenSubHeader", align = "leftcenter", wrapped = false }),
         L.Button({ id = "vacation", x = sideWidth - 38, y = 8, width = 30, height = 30, text = "Book Vacation",
-            tip = "Book Vacation", image = images.plus, showCaption = false }),
+            tip = "Book Vacation", image = images.plus, showCaption = false, visible = false }),
+        L.Button({ id = "vacationDisabled", x = sideWidth - 38, y = 8, width = 30, height = 30, text = "Book Vacation",
+            image = images.plus, showCaption = false, enabled = false, visible = false }),
     } })
 end
 
@@ -271,6 +276,25 @@ function Sims2Calendar.EventCard(L, grid, sideWidth, inner)
     return L.Group({ id = "eventCard", height = Sims2Calendar.EventHeight, children = children })
 end
 
+function Sims2Calendar.VacationCard(L, grid, sideWidth, inner)
+    local children = {
+        L.Separator({ x = 8, y = 0, width = inner }),
+        L.Text({ id = "vacationTitle", x = 8, y = 12, width = inner, height = 26,
+            font = "GenSubHeader", wrapped = false }),
+        L.Image({ id = "vacationDest_0", x = 8, y = 42, width = 40, height = 44,
+            image = Sims2Calendar.Images.scheduleIcons.vacation.image, visible = false, edge = false }),
+        L.Text({ id = "vacationBookerName", x = 60, y = 42, width = sideWidth - 70, height = 20, wrapped = false }),
+        L.Text({ id = "vacationPlace", x = 60, y = 62, width = sideWidth - 70, height = 20, wrapped = false }),
+        L.Text({ id = "vacationLength", x = 60, y = 82, width = sideWidth - 70, height = 20, wrapped = false }),
+        L.Text({ id = "vacationStart", x = 60, y = 102, width = sideWidth - 70, height = 20, wrapped = false }),
+    }
+    for hoodType, destination in pairs(Sims2Calendar.VacationDestinations) do
+        table.insert(children, L.Image({ id = "vacationDest_" .. hoodType, x = 8, y = 42, width = 40, height = 44,
+            image = destination.icon, visible = false, edge = false }))
+    end
+    return L.Group({ id = "vacationCard", height = Sims2Calendar.VacationCardHeight, children = children })
+end
+
 function Sims2Calendar.AddSidePanel(L, grid, season, children)
     local sideLeft = 24
     local sideWidth = grid.left - 16 - sideLeft
@@ -294,7 +318,7 @@ function Sims2Calendar.AddSidePanel(L, grid, season, children)
     table.insert(side, Sims2Calendar.PlanGroup(L, grid, sideWidth, inner))
     table.insert(side, Sims2Calendar.EventCard(L, grid, sideWidth, inner))
     table.insert(side, Sims2Calendar.VacationGroup(L, grid, sideWidth, inner))
-
+    table.insert(side, Sims2Calendar.VacationCard(L, grid, sideWidth, inner))
     table.insert(children, L.Text({ id = "season", x = sideLeft, y = 20, width = sideWidth, height = 24,
         font = "GenSubHeader", align = "leftcenter", wrapped = false }))
     table.insert(children, L.Text({ id = "weekday", x = sideLeft, y = 42, width = sideWidth, height = 30,
@@ -333,12 +357,19 @@ function Sims2Calendar.Tooltip(title, text)
 end
 
 function Sims2Calendar.DayTips(sims, today, day)
-    local names = { birthday = {}, work = {}, school = {} }
+    local names = { birthday = {}, work = {} }
+    local hasWork = false
+    local hasSchool = false
     local rows = Sims2Calendar.ScheduleOn(sims or {}, day, today)
     for entry = 1, table.getn(rows) do
         local seen = {}
         for item = 1, table.getn(rows[entry].items) do
             local kind = Sims2Calendar.DayIconKind(rows[entry].items[item])
+            if rows[entry].items[item].kind == "work" then
+                hasWork = true
+            elseif kind == "work" then
+                hasSchool = true
+            end
             if names[kind] and not seen[kind] then
                 seen[kind] = true
                 table.insert(names[kind], rows[entry].sim.name)
@@ -346,10 +377,15 @@ function Sims2Calendar.DayTips(sims, today, day)
         end
     end
     local grows = table.getn(names.birthday) == 1 and " grows up" or " grow up"
+    local workTitle = "Work"
+    if hasWork and hasSchool then
+        workTitle = "Work & School"
+    elseif hasSchool then
+        workTitle = "School"
+    end
     return {
         birthday = Sims2Calendar.Tooltip("Birthday", Sims2Calendar.JoinNames(names.birthday) .. grows),
-        work = Sims2Calendar.Tooltip("Work", Sims2Calendar.JoinNames(names.work)),
-        school = Sims2Calendar.Tooltip("School", Sims2Calendar.JoinNames(names.school)),
+        work = Sims2Calendar.Tooltip(workTitle, Sims2Calendar.JoinNames(names.work)),
     }
 end
 
@@ -358,9 +394,12 @@ function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
     local top = grid.rowTop + row * (grid.rowHeight + grid.rowGap)
     local left = grid.left + column * (grid.cellWidth + grid.cellGap)
     local day = today and Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, row, column))
+    local card = Sims2Calendar.SeasonImage(day and day.season, "card", images.card)
+    if day and day.offset < 0 then
+        card = images.cardPast
+    end
     table.insert(children, L.Image({ id = Sims2Calendar.CellName("card", row, column), x = left, y = top,
-        width = grid.cellWidth, height = grid.rowHeight,
-        image = Sims2Calendar.SeasonImage(day and day.season, "card", images.card) }))
+        width = grid.cellWidth, height = grid.rowHeight, image = card }))
 
     local seasonLeft = left + grid.cellWidth - grid.seasonIconInset - grid.seasonIconSize - grid.seasonIconShift
     local seasonTop = top + grid.rowHeight - grid.seasonIconInset - grid.seasonIconSize
@@ -375,7 +414,7 @@ function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
     local iconTop = top + grid.rowHeight - Sims2Calendar.DayIconInset - size
     local variants = Sims2Calendar.dayIconVariants
     for slot = 0, Sims2Calendar.dayIconSlots - 1 do
-        local slotLeft = left + Sims2Calendar.DayIconInset + slot * Sims2Calendar.DayIconStep
+        local slotLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size - slot * Sims2Calendar.DayIconStep
         for variant = 1, table.getn(variants) do
             local image = variants[variant].image
             table.insert(children, L.Image({ id = Sims2Calendar.DayIconName(slot, variant, row, column),
@@ -400,7 +439,7 @@ function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
         width = grid.cellWidth, height = grid.rowHeight, text = "Select day", image = false }))
     local tips = day and Sims2Calendar.DayTips(sims, today, day) or {}
     for slot = 0, Sims2Calendar.dayIconSlots - 1 do
-        local slotLeft = left + Sims2Calendar.DayIconInset + slot * Sims2Calendar.DayIconStep
+        local slotLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size - slot * Sims2Calendar.DayIconStep
         for variant = 1, table.getn(variants) do
             local tip = tips[variants[variant].icon] or variants[variant].tip
             table.insert(children, L.Tip({ id = Sims2Calendar.DayTipName(slot, variant, row, column),

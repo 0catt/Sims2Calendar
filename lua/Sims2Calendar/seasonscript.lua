@@ -1,6 +1,6 @@
 Sims2Calendar = Sims2Calendar or {}
 
-Sims2Calendar.SeasonTableId = 51743
+Sims2Calendar.SeasonTableId = 51745
 Sims2Calendar.SeasonTableName = "Sims2Calendar Season"
 Sims2Calendar.SeasonKeys = { lot = 1, start = 2, season = 3 }
 Sims2Calendar.AlignedLength = 7

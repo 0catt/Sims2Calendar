@@ -85,6 +85,7 @@ if not Sims2Calendar.scheduleCallbacks then
             Sims2Calendar.ForgetLot()
             Sims2Calendar.guestPick = nil
             Sims2Calendar.partyStart = nil
+            Sims2Calendar.vacationBook = nil
         end, 0)
     end
     AddGameCallback(Delegates.OnFrameUpdate, function()
@@ -97,6 +98,12 @@ if not Sims2Calendar.scheduleCallbacks then
             if not ok then
                 Sims2Calendar.seasonCheck = nil
                 Sims2Calendar.Log("season check failed: " .. tostring(problem))
+            end
+        end
+        if Sims2Calendar.TickVacations then
+            ok, problem = pcall(Sims2Calendar.TickVacations)
+            if not ok then
+                Sims2Calendar.Log("vacation check failed: " .. tostring(problem))
             end
         end
         ok, problem = pcall(Sims2Calendar.TickCalendar)

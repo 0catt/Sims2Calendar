@@ -113,15 +113,6 @@ function Sims2Calendar.EventTable(nid, create)
     return data
 end
 
-function Sims2Calendar.SimName(nid)
-    if not nid then
-        return nil
-    end
-    local objectId = Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end)
-    local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
-    return Sims2Calendar.ShortName(fullName) or ("Sim " .. nid)
-end
-
 function Sims2Calendar.EncodeEvent(event)
     return event.hour .. "|" .. event.type .. "|" .. table.concat(event.celebrants or { event.celebrant }, ",") .. "|" ..
         table.concat(event.guests or {}, ",") .. "|" .. (event.minute or 0)

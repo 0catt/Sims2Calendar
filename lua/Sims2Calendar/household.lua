@@ -339,3 +339,21 @@ function Sims2Calendar.LotProblem()
     end
     return nil
 end
+
+function Sims2Calendar.SimName(nid)
+    if not nid then
+        return nil
+    end
+    local objectId = Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end)
+    local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
+    return Sims2Calendar.ShortName(fullName) or ("Sim " .. nid)
+end
+
+function Sims2Calendar.SimNames(nids)
+    local names = {}
+    local list = Sims2Calendar.NumberList(nids)
+    for index = 1, table.getn(list) do
+        names[index] = Sims2Calendar.SimName(list[index])
+    end
+    return names
+end

@@ -33,21 +33,27 @@ function Sims2Calendar.NewView()
     function view:Text(id, text)
         table.insert(self.changes, { id = id, text = text })
     end
+
     function view:Show(id, visible)
         table.insert(self.changes, { id = id, visible = visible })
     end
+
     function view:Check(id, checked)
         table.insert(self.changes, { id = id, checked = checked })
     end
+
     function view:Thumbnail(id, guid)
         table.insert(self.changes, { id = id, guid = guid })
     end
+
     function view:Number(id, value)
         table.insert(self.changes, { id = id, number = value })
     end
+
     function view:Scroll(id, total, visible, value)
         table.insert(self.changes, { id = id, scroll = { total, visible, value } })
     end
+
     function view:Apply(window)
         for index = 1, table.getn(self.changes) do
             local change = self.changes[index]
@@ -66,6 +72,7 @@ function Sims2Calendar.NewView()
             end
         end
     end
+
     return view
 end
 
@@ -87,14 +94,15 @@ function Sims2Calendar.FirstEventHour(today, day)
     return first
 end
 
-function Sims2Calendar.AddPanel(view, today, events, day)
+function Sims2Calendar.AddPanel(view, today, events, vacations, day)
     local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
     local ongoing = nil
     if day.offset == 0 and not event then
         local ok, party = pcall(Sims2Calendar.OngoingParty)
         ongoing = ok and party or nil
     end
-    local canPlan = event == nil and ongoing == nil and Sims2Calendar.FirstEventHour(today, day) ~= nil
+    local canPlan = event == nil and ongoing == nil and Sims2Calendar.FirstEventHour(today, day) ~= nil and
+        Sims2Calendar.VacationOnDay(vacations, day.dayNumber) == nil
     view:Text("selectedDay", Sims2Calendar.DayName(day))
     view:Show("plan", canPlan)
     view:Show("planDisabled", not canPlan)
@@ -139,7 +147,33 @@ function Sims2Calendar.AddPanel(view, today, events, day)
     return event ~= nil
 end
 
-function Sims2Calendar.ShowDayIcons(view, rows, row, column)
+-- Left Vacation panel
+function Sims2Calendar.AddVacationPanel(view, today, events, vacations, day)
+    local vacation = Sims2Calendar.VacationOnDay(vacations, day.dayNumber)
+    local hoodType = vacation and Sims2Calendar.VacationHoodType(vacation.hood)
+    local destination = hoodType and Sims2Calendar.VacationDestinations[hoodType]
+
+    -- left vacation panel when a vacation is booked.
+    if vacation then
+        view:Text("vacationTitle", destination and (destination.name .. " Vacation") or "Vacation")
+        view:Text("vacationBookerName", "Booked by " .. (vacation.bookerName or "your Sim"))
+        view:Text("vacationPlace", "At " .. Sims2Calendar.VacationLotName(vacation))
+        view:Text("vacationLength", "Duration: " .. vacation.length .. (vacation.length == 1 and " Day" or " Days"))
+        view:Text("vacationStart", "Leaves at " .. Sims2Calendar.HourText(Sims2Calendar.VacationStartHour, 0))
+    end
+    view:Show("vacationDest_0", vacation ~= nil and destination == nil)
+    for type in pairs(Sims2Calendar.VacationDestinations) do
+        view:Show("vacationDest_" .. type, destination ~= nil and type == hoodType)
+    end
+    local canBook = vacation == nil and day.offset >= 0 and
+        Sims2Calendar.EventOnDay(events, today.family, day.dayNumber) ==
+        nil -- check for when the vacation button is enabled, when there is no existing vacation or no events on that day.
+    view:Show("vacation", canBook)
+    view:Show("vacationDisabled", not canBook)
+    return vacation ~= nil
+end
+
+function Sims2Calendar.ShowDayIcons(view, rows, row, column, vacation)
     local variants = Sims2Calendar.dayIconVariants or {}
     local slots = Sims2Calendar.dayIconSlots or 0
     local present = {}
@@ -147,6 +181,9 @@ function Sims2Calendar.ShowDayIcons(view, rows, row, column)
         for item = 1, table.getn(rows[entry].items) do
             present[Sims2Calendar.DayIconKind(rows[entry].items[item])] = true
         end
+    end
+    if vacation then
+        present.vacation = true
     end
     local order = {}
     for variant = 1, table.getn(variants) do
@@ -261,6 +298,7 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
     local plan = false
     local event = false
     local vacation = false
+    local vacationCard = false;
     for index = offset + 1, offset + Sims2Calendar.SideFit(entries, offset) do
         local entry = entries[index]
         if entry.line and slot < (Sims2Calendar.sideLineCount or 0) then
@@ -272,6 +310,8 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
             vacation = true
         elseif entry.event then
             event = true
+        elseif entry.vacationCard then
+            vacationCard = true
         end
     end
     for index = slot + 1, Sims2Calendar.sideLineCount or 0 do
@@ -280,19 +320,25 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
     view:Show("planGroup", plan)
     view:Show("vacationGroup", vacation)
     view:Show("eventCard", event)
+    view:Show("vacationCard", vacationCard)
 end
 
-function Sims2Calendar.SidePanel(view, rows, hasEvent)
+function Sims2Calendar.SidePanel(view, rows, hasEvent, hasVacation)
     local entries = {}
     local lines = Sims2Calendar.SideLines(rows)
     for index = 1, table.getn(lines) do
         table.insert(entries, { line = lines[index], height = Sims2Calendar.SideHeadHeight })
     end
     table.insert(entries, { plan = true, height = Sims2Calendar.PlanHeight })
+
     if hasEvent then
         table.insert(entries, { event = true, height = Sims2Calendar.EventHeight, need = Sims2Calendar.eventNeed })
     end
     table.insert(entries, { vacation = true, height = Sims2Calendar.PlanHeight })
+    if hasVacation then
+        table.insert(entries,
+            { vacationCard = true, height = Sims2Calendar.VacationCardHeight, need = Sims2Calendar.VacationCardHeight })
+    end
     Sims2Calendar.sideEntries = entries
     Sims2Calendar.ShowSideEntries(view, entries, 0)
     local maxOffset = Sims2Calendar.SideMaxOffset(entries)
@@ -308,7 +354,7 @@ function Sims2Calendar.ConfirmCancel(event, day)
         " on " .. Sims2Calendar.DayName(day) .. "?")
 end
 
-function Sims2Calendar.BuildCalendarView(today, events, selected, party)
+function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, party)
     local view = Sims2Calendar.NewView()
     local ok, sims = pcall(Sims2Calendar.ScheduleSims, today)
     if not ok then
@@ -316,7 +362,8 @@ function Sims2Calendar.BuildCalendarView(today, events, selected, party)
     end
 
     view:Text("title", "Calendar")
-    view:Text("season", Sims2Calendar.SeasonNames[today.season] .. ", day " .. (today.dayIndex + 1) .. " of " .. today.length)
+    view:Text("season",
+        Sims2Calendar.SeasonNames[today.season] .. ", day " .. (today.dayIndex + 1) .. " of " .. today.length)
     view:Text("weekday", Sims2Calendar.WeekdayNames[today.weekday])
 
     for column = 0, Sims2Calendar.WeekLength - 1 do
@@ -336,7 +383,8 @@ function Sims2Calendar.BuildCalendarView(today, events, selected, party)
             end
             view:Show(Sims2Calendar.CellName("selected", row, column), isSelected)
 
-            Sims2Calendar.ShowDayIcons(view, Sims2Calendar.ScheduleOn(sims, day, today), row, column)
+            local vacation = Sims2Calendar.VacationOnDay(vacations, day.dayNumber)
+            Sims2Calendar.ShowDayIcons(view, Sims2Calendar.ScheduleOn(sims, day, today), row, column, vacation)
 
             local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
             local label = ""
@@ -350,8 +398,9 @@ function Sims2Calendar.BuildCalendarView(today, events, selected, party)
     end
 
     local selectedDay = Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, selected.row, selected.column))
-    local hasEvent = Sims2Calendar.AddPanel(view, today, events, selectedDay)
-    Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent)
+    local hasEvent = Sims2Calendar.AddPanel(view, today, events, vacations, selectedDay)
+    local hasVacation = Sims2Calendar.AddVacationPanel(view, today, events, vacations, selectedDay)
+    Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent, hasVacation)
     return view
 end
 
@@ -403,6 +452,44 @@ function Sims2Calendar.PickGuestsFor(today, planned, selected)
     end
 end
 
+function Sims2Calendar.BookVacationFor(today, day, selected)
+    local sims = Sims2Calendar.HouseholdSims(today)
+    local booker = nil
+    for index = 1, table.getn(sims) do
+        if Sims2Calendar.IsAtLeast(sims[index], Sims2Calendar.Ages.teen) then
+            booker = sims[index]
+            break
+        end
+    end
+    if not booker then
+        Sims2Calendar.Notify("nobody in the household is old enough to book a vacation.")
+        Sims2Calendar.OpenCalendar(selected)
+        return
+    end
+    local started, problem = Sims2Calendar.BookVacation(booker.nid, function(booking)
+        if booking then
+            booking.dayNumber = day.dayNumber
+            Sims2Calendar.AddVacation(today, booking)
+            if day.offset == 0 then
+                if Sims2Calendar.HandOverVacation(booking, 0, true) then
+                    Sims2Calendar.Notify("Leaving for Vacation now")
+                    return
+                end
+                Sims2Calendar.Notify("the vacation could not start now.")
+            else
+                Sims2Calendar.Notify(booker.name .. " booked a vacation for " .. Sims2Calendar.DayName(day) .. ".")
+            end
+        else
+            Sims2Calendar.Notify("the vacation was not booked.")
+        end
+        Sims2Calendar.OpenCalendar(selected)
+    end)
+    if not started then
+        Sims2Calendar.Notify("could not book the vacation: " .. tostring(problem))
+        Sims2Calendar.OpenCalendar(selected)
+    end
+end
+
 function Sims2Calendar.OpenCalendar(selected)
     Sims2Calendar.SafeSync()
     local state = { selected = selected }
@@ -416,15 +503,18 @@ function Sims2Calendar.OpenCalendar(selected)
     local function Refresh(window)
         state.today = Sims2Calendar.GetToday()
         state.events = Sims2Calendar.LoadEvents(state.today)
+        state.vacations = Sims2Calendar.LoadVacations(state.today)
         if not state.selected then
             state.selected = { row = 0, column = state.today.weekday }
         end
         state.party = TodayParty()
         state.partyPhase = state.party and Sims2Calendar.PartyPhase(state.party)
-        Sims2Calendar.BuildCalendarView(state.today, state.events, state.selected, state.party):Apply(window)
+        Sims2Calendar.BuildCalendarView(state.today, state.events, state.vacations, state.selected, state.party):Apply(
+            window)
     end
     local function SelectedDay()
-        return Sims2Calendar.DayAt(state.today, Sims2Calendar.CellOffset(state.today, state.selected.row, state.selected.column))
+        return Sims2Calendar.DayAt(state.today,
+            Sims2Calendar.CellOffset(state.today, state.selected.row, state.selected.column))
     end
     local function UpdateLive(window)
         local party = TodayParty(true)
@@ -471,13 +561,18 @@ function Sims2Calendar.OpenCalendar(selected)
                     Sims2UI.Close(window)
                     Sims2Calendar.PickGuestsFor(state.today, planned, state.selected)
                 end
+            elseif control == "vacation" then
+                local day = SelectedDay()
+                Sims2UI.Close(window)
+                Sims2Calendar.BookVacationFor(state.today, day, state.selected)
             elseif control == "cancelEvent" then
                 local day = SelectedDay()
                 local event = Sims2Calendar.EventOnDay(state.events, state.today.family, day.dayNumber)
                 if event and Sims2Calendar.ConfirmCancel(event, day) then
                     Sims2Calendar.RemoveEvent(state.today, day.dayNumber)
                     Sims2Calendar.SafeSync()
-                    Sims2Calendar.Notify(Sims2Calendar.EventName(event) .. " on " .. Sims2Calendar.DayName(day) .. " was cancelled.")
+                    Sims2Calendar.Notify(Sims2Calendar.EventName(event) ..
+                        " on " .. Sims2Calendar.DayName(day) .. " was cancelled.")
                     Refresh(window)
                 end
             end

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<package type="2">
+    <packedfile path=".\" name="bcon-errormessages.simpe">
+        <type>
+            <number>1111707470</number>
+        </type>
+        <classid>0</classid>
+        <group>2143890077</group>
+        <instance>4096</instance>
+    </packedfile>
+</package>

@@ -17,6 +17,7 @@ function Sims2Calendar.MissingFile()
         { "view.lua", Sims2Calendar.OpenCalendar },
         { "addevent.lua", Sims2Calendar.AddEventFlow },
         { "seasonscript.lua", Sims2Calendar.AlignSeasonsNow },
+        { "vacation.lua", Sims2Calendar.LoadVacations },
     }
     for index = 1, table.getn(needed) do
         if not needed[index][2] then
@@ -26,16 +27,25 @@ function Sims2Calendar.MissingFile()
     return nil
 end
 
-Sims2Calendar.LogPath = GetUserDirectory() .. "/Lua/Sims2Calendar/calendar.log"
+Sims2Calendar.LogFolder = GetUserDirectory() .. "/Logs/Calendar/"
+Sims2Calendar.LogPath = Sims2Calendar.LogFolder .. "calendar.log"
+Sims2Calendar.FallbackLogPath = GetUserDirectory() .. "/Logs/Sims2Calendar.log"
 
-function Sims2Calendar.Log(message)
-    pcall(function()
-        local text = ReadFile(Sims2Calendar.LogPath) or ""
+function Sims2Calendar.AppendLog(path, message)
+    local ok, written = pcall(function()
+        local text = ReadFile(path) or ""
         if string.len(text) > 50000 then
             text = ""
         end
-        WriteFile(Sims2Calendar.LogPath, text .. message .. "\n")
+        return WriteFile(path, text .. message .. "\n")
     end)
+    return ok and written ~= false
+end
+
+function Sims2Calendar.Log(message)
+    if not Sims2Calendar.AppendLog(Sims2Calendar.LogPath, message) then
+        Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, message)
+    end
 end
 
 function Sims2Calendar.Notify(message) -- to fire game notifications
