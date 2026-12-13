@@ -114,8 +114,13 @@ function Sims2Calendar.EventTable(nid, create)
 end
 
 function Sims2Calendar.EncodeEvent(event)
-    return event.hour .. "|" .. event.type .. "|" .. table.concat(event.celebrants or { event.celebrant }, ",") .. "|" ..
-        table.concat(event.guests or {}, ",") .. "|" .. (event.minute or 0)
+    local text = event.hour .. "|" .. event.type .. "|" .. table.concat(event.celebrants or { event.celebrant }, ",") ..
+        "|" .. table.concat(event.guests or {}, ",") .. "|" .. (event.minute or 0)
+    local trip = event.honeymoon
+    if trip then
+        text = text .. "|" .. table.concat({ trip.hood, trip.lot, trip.priceDiv, trip.priceMod, trip.length }, ",")
+    end
+    return text
 end
 
 function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
@@ -127,6 +132,11 @@ function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
     local eventType = tonumber(fields[2] or "")
     if not hour or not eventType then
         return nil
+    end
+    local trip = Sims2Calendar.NumberField(fields[6])
+    local honeymoon = nil
+    if table.getn(trip) == 5 then
+        honeymoon = { booker = host, hood = trip[1], lot = trip[2], priceDiv = trip[3], priceMod = trip[4], length = trip[5] }
     end
     local celebrants = Sims2Calendar.NumberField(fields[3])
     local celebrant = celebrants[1]
@@ -142,6 +152,7 @@ function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
         celebrantName = Sims2Calendar.SimName(celebrant),
         celebrants = celebrants,
         guests = Sims2Calendar.NumberField(fields[4]),
+        honeymoon = honeymoon
     }
 end
 
@@ -173,6 +184,18 @@ function Sims2Calendar.RemoveEvent(today, dayNumber)
             data:removeTableValue(Sims2Calendar.EventTableId, dayNumber)
         end
     end
+end
+
+function Sims2Calendar.DropEvent(today, event, done)
+    if not event.honeymoon then
+        Sims2Calendar.RemoveEvent(today, event.dayNumber)
+        done("")
+        return true
+    end
+    return Sims2Calendar.RefundVacation(today, event.honeymoon, function()
+        Sims2Calendar.RemoveEvent(today, event.dayNumber)
+        done(" The honeymoon was refunded.")
+    end)
 end
 
 function Sims2Calendar.AddEvent(today, event)
@@ -209,5 +232,7 @@ function Sims2Calendar.CardName(eventType)
 end
 
 function Sims2Calendar.EventLabel(event)
-    return Sims2Calendar.HourText(event.hour, event.minute) .. " " .. Sims2Calendar.EventName(event)
+    local info = Sims2Calendar.TypeInfo(event.type) or {}
+    local name = info.shortName or Sims2Calendar.EventName(event)
+    return name .. "\n" .. Sims2Calendar.HourText(event.hour, event.minute)
 end

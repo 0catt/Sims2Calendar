@@ -31,7 +31,7 @@ Sims2Calendar.SideGap = 4
 Sims2Calendar.SideHeadHeight = 46
 Sims2Calendar.SideLineTop = 4
 Sims2Calendar.PlanHeight = 46
-Sims2Calendar.EventHeight = 98
+Sims2Calendar.EventHeight = 108
 Sims2Calendar.VacationCardHeight = 128
 
 Sims2Calendar.Images = {
@@ -239,6 +239,7 @@ Sims2Calendar.BookBlocked = {
     past = "This day has already passed",
     event = "There is an event planned for this day",
     vacation = "There is already a vacation booked for this day",
+    noDestination = "This neighborhood has no vacation destinations yet",
 }
 
 function Sims2Calendar.AddBlockedTips(L, group, name, reasons, sideWidth)
@@ -296,9 +297,11 @@ function Sims2Calendar.EventCard(L, grid, sideWidth, inner)
     table.insert(children, L.Button({ id = "cancelEvent", x = sideWidth - 38, y = 12, width = 30, height = 23,
         text = "Cancel Event", tip = "Cancel Event", image = images.trash, showCaption = false }))
     table.insert(children, L.Image({ id = "eventHost", x = 8, y = 42, width = 44, height = 44, edge = false }))
-    table.insert(children, L.Text({ id = "eventHostName", x = 60, y = 42, width = sideWidth - 110, height = 22,
+    table.insert(children, L.Text({ id = "eventHostName", x = 60, y = 42, width = sideWidth - 110, height = 20,
         wrapped = false }))
-    table.insert(children, L.Text({ id = "eventStart", x = 60, y = 64, width = sideWidth - 110, height = 22,
+    table.insert(children, L.Text({ id = "eventStart", x = 60, y = 62, width = sideWidth - 110, height = 20,
+        wrapped = false }))
+    table.insert(children, L.Text({ id = "eventInfo", x = 60, y = 82, width = sideWidth - 110, height = 20,
         wrapped = false }))
     return L.Group({ id = "eventCard", height = Sims2Calendar.EventHeight, children = children })
 end
@@ -336,7 +339,7 @@ function Sims2Calendar.AddSidePanel(L, grid, season, children)
     local lines = math.max(3, math.floor((sideHeight + gap) / lineStep))
     Sims2Calendar.sideLineCount = lines
     Sims2Calendar.sideHeight = sideHeight
-    Sims2Calendar.eventNeed = math.max(86, 48 + grid.iconHeight)
+    Sims2Calendar.eventNeed = math.max(102, 48 + grid.iconHeight)
     Sims2Calendar.eventLineChars = math.floor((sideWidth - 110) / 7)
     local inner = sideWidth - 16
 
@@ -593,8 +596,11 @@ function Sims2Calendar.BuildAddEventLayout(hostNames)
     table.insert(children, L.Text({ id = "fixedTime", x = 24, y = timeRow - 2, width = textWidth, height = 24,
         text = "", font = "GenSubHeader", align = "center", wrapped = false, visible = false }))
     local hourBottom = timeRow + 30
-    return L.Window({ width = windowWidth, height = hourBottom + 62, children = children, accept = "save",
-        acceptTip = "Save Event" })
+    local honeymoonTop = hourBottom + 8
+    table.insert(children, L.Checkbox({ id = "honeymoon", x = middle - 90, y = honeymoonTop + 5, width = 20, height = 14 }))
+    table.insert(children, L.Text({ id = "honeymoonLabel", x = middle - 64, y = honeymoonTop, width = 200, height = 24,
+        text = "Book Honeymoon (§800)", wrapped = false }))
+    return L.Window({ width = windowWidth, height = honeymoonTop + 86, children = children, accept = "save", acceptTip = "Save Event" })
 end
 
 function Sims2Calendar.BuildBookerLayout(names)

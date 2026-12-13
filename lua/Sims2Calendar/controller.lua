@@ -36,6 +36,9 @@ Sims2Calendar.Code = {
     NotBooked = 9,
     CancelVacation = 10,
     Refunded = 11,
+    BookHoneymoon = 12,
+    GiveHoneymoon = 13,
+    HoneymoonGiven = 14,
 }
 
 Sims2Calendar.GuestArray = 0
@@ -206,7 +209,7 @@ function Sims2Calendar.ClearVacation(controller)
     SetObjectArray(controller, Sims2Calendar.TravellerArray, {})
 end
 
-function Sims2Calendar.BookVacation(bookerNid, done)
+function Sims2Calendar.BookVacation(bookerNid, done, honeymoon)
     if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
         return false, "the calendar controller is busy."
@@ -224,8 +227,8 @@ function Sims2Calendar.BookVacation(bookerNid, done)
     SetObjectAttribute(controller, Sims2Calendar.Attr.VacationSimBooker, bookerNid)
     SetObjectAttribute(controller, Sims2Calendar.Attr.VacationSimBookerObject, bookerObject)
     SetObjectAttribute(controller, Sims2Calendar.Attr.VacationFamily, family)
-    SetObjectAttribute(controller, Sims2Calendar.Attr.Request, Sims2Calendar.Code.BookVacation)
-    Sims2Calendar.vacationBook = { controller = controller, booker = bookerNid, done = done }
+    SetObjectAttribute(controller, Sims2Calendar.Attr.Request,honeymoon and Sims2Calendar.Code.BookHoneymoon or Sims2Calendar.Code.BookVacation)
+    Sims2Calendar.vacationBook = { controller = controller, booker = bookerNid, done = done, honeymoon = honeymoon }
     Sims2Calendar.StartWatching()
     return true
 end
@@ -263,6 +266,22 @@ function Sims2Calendar.RefundVacation(today, vacation, done)
 end
 
 
+function Sims2Calendar.GiveHoneymoon(controller, event, done)
+    local attr = Sims2Calendar.Attr
+    local trip = event.honeymoon
+    Sims2Calendar.ClearVacation(controller)
+    SetObjectAttribute(controller, attr.VacationSimBooker, event.host)
+    SetObjectAttribute(controller, attr.VacationNeighborHoodId, trip.hood)
+    SetObjectAttribute(controller, attr.VacationLotId, trip.lot)
+    SetObjectAttribute(controller, attr.VacationPaidAmountMOD, trip.priceMod)
+    SetObjectAttribute(controller, attr.VacationPaidAmountDIV, trip.priceDiv)
+    SetObjectAttribute(controller, attr.VacationLength, trip.length)
+    SetObjectAttribute(controller, attr.Request, Sims2Calendar.Code.GiveHoneymoon)
+    Sims2Calendar.vacationBook = { controller = controller, token = true, done = done }
+    Sims2Calendar.StartWatching()
+end
+
+
 --- Watches the controller for by looking at the request number, if its 0 means its "free"
 --- Handles cleanup after the controller is "finished"
 --- handles the refund (code 11) and resets the controllers request
@@ -273,8 +292,9 @@ function Sims2Calendar.WatchVacationBooking()
     end
     local controller = book.controller
     local result = GetObjectAttribute(controller, Sims2Calendar.Attr.Request)
-    if book.refund then
-        if result == Sims2Calendar.Code.Refunded then
+    if book.refund or book.token then
+        local expected = book.refund and Sims2Calendar.Code.Refunded or Sims2Calendar.Code.HoneymoonGiven
+        if result == expected then
             Sims2Calendar.vacationBook = nil
             Sims2Calendar.ClearVacation(controller)
             SetObjectAttribute(controller, Sims2Calendar.Attr.Request, 0)
@@ -300,7 +320,7 @@ function Sims2Calendar.WatchVacationBooking()
             family = GetObjectAttribute(controller, attr.VacationFamily),
             travellers = Sims2Calendar.NumberList(GetObjectArrayCopy(controller, Sims2Calendar.TravellerArray)),
         }
-        if booking.length <= 0 or table.getn(booking.travellers) == 0 then
+        if booking.length <= 0 or (not book.honeymoon and table.getn(booking.travellers) == 0) then
             Sims2Calendar.Log("vacation: answer was booked but the booking is empty (length " .. tostring(booking.length) ..
                 ", travellers " .. table.getn(booking.travellers) .. "), ignoring it")
             booking = nil
@@ -353,7 +373,7 @@ function Sims2Calendar.StartWatching()
             Sims2Calendar.guestPick = nil
             Sims2Calendar.partyStart = nil
             Sims2Calendar.vacationBook = nil
-            Sims2Calendar.Notify("the calendar controller failed: " .. tostring(problem))
+            Sims2Calendar.Notify("The calendar controller failed: " .. tostring(problem))
         end
     end, 0)
 end

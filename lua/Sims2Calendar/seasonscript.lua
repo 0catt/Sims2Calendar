@@ -90,7 +90,7 @@ end
 function Sims2Calendar.AlignSeasons(today)
     local target, reason, wait = Sims2Calendar.SeasonPlan(today)
     if wait then
-        Sims2Calendar.Notify("the game hasn't counted today's season day yet. Try again later this morning.")
+        Sims2Calendar.Notify("The game hasn't counted today's season day yet. Try again later this morning.")
         return false
     end
     if not target then
@@ -102,7 +102,7 @@ function Sims2Calendar.AlignSeasons(today)
     local ok, problem = pcall(weather.setSeasonDaysStandard, weather, target)
     local after = Sims2Calendar.CallMethod(WeatherInfo.new(today.lot), "getSeasonDaysStandard")
     if not ok or after ~= target then
-        Sims2Calendar.Notify("the season days could not be changed (" .. tostring(problem or after) .. ").")
+        Sims2Calendar.Notify("The season days could not be changed (" .. tostring(problem or after) .. ").")
         return true
     end
     if target > Sims2Calendar.AlignedLength then

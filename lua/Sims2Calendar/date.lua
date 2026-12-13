@@ -94,6 +94,29 @@ function Sims2Calendar.ClimateStoredDay()
     return nil
 end
 
+function Sims2Calendar.SeasonOrder(neighborhood)
+    local manager = Sims2Calendar.Try(function() return NeighborhoodManager.new() end)
+    local order = {}
+    for quadrant = 0, Sims2Calendar.SeasonCount - 1 do
+        local season = manager and Sims2Calendar.Try(function()
+            return manager:getSeasonOfQuadrant(neighborhood, quadrant)
+        end)
+        if type(season) ~= "number" or not Sims2Calendar.SeasonNames[season] then
+            return nil
+        end
+        order[quadrant] = season
+    end
+    return order
+end
+
+function Sims2Calendar.NextSeason(today, season, quadrant, step)
+    if today.order and quadrant then
+        quadrant = Sims2Calendar.Wrap(quadrant + step, Sims2Calendar.SeasonCount)
+        return today.order[quadrant], quadrant
+    end
+    return Sims2Calendar.Wrap(season + step, Sims2Calendar.SeasonCount), nil
+end
+
 function Sims2Calendar.GetToday()
     local lot = Sims2Calendar.Global("Current House")
     local today = {
@@ -107,6 +130,11 @@ function Sims2Calendar.GetToday()
     today.dayNumber = Sims2Calendar.DayNumber(Sims2Calendar.Global("Year"), Sims2Calendar.Global("Month"), Sims2Calendar.Global("Day of Month"))
     local weather = WeatherInfo.new(lot)
     today.season = Sims2Calendar.CallMethod(weather, "getSeason")
+    today.order = Sims2Calendar.SeasonOrder(today.neighborhood)
+    today.quadrant = Sims2Calendar.Try(function() return weather:getSeasonQuadrant() end)
+    if type(today.quadrant) ~= "number" or today.quadrant < 0 or today.quadrant >= Sims2Calendar.SeasonCount then
+        today.quadrant = nil
+    end
     today.daysLeft = Sims2Calendar.CallMethod(weather, "getSeasonDaysStandard")
     today.daysAdditional = Sims2Calendar.CallMethod(weather, "getSeasonDaysAdditional")
     today.lengths, today.lengthsSource = Sims2Calendar.SeasonLengths()
@@ -118,7 +146,7 @@ function Sims2Calendar.GetToday()
         today.pending = true
         today.daysLeft = today.daysLeft - 1
         if today.daysLeft <= 0 then
-            today.season = Sims2Calendar.Wrap(today.season + 1, Sims2Calendar.SeasonCount)
+            today.season, today.quadrant = Sims2Calendar.NextSeason(today, today.season, today.quadrant, 1)
             today.daysLeft = today.lengths[today.season] or Sims2Calendar.DefaultSeasonLength
         end
     end
@@ -165,15 +193,16 @@ function Sims2Calendar.DayAt(today, offset)
         return day
     end
     local season = today.season
+    local quadrant = today.quadrant
     local position = today.dayIndex + offset
     local length = today.length or today.lengths[season]
     while position >= length do
         position = position - length
-        season = Sims2Calendar.Wrap(season + 1, Sims2Calendar.SeasonCount)
+        season, quadrant = Sims2Calendar.NextSeason(today, season, quadrant, 1)
         length = today.lengths[season]
     end
     while position < 0 do
-        season = Sims2Calendar.Wrap(season - 1, Sims2Calendar.SeasonCount)
+        season, quadrant = Sims2Calendar.NextSeason(today, season, quadrant, -1)
         length = today.lengths[season]
         position = position + length
     end

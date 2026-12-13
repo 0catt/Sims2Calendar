@@ -135,11 +135,11 @@ function Sims2Calendar.Report()
     table.insert(lines, "===== end of report =====")
     local text = table.concat(lines, "\n")
     if Sims2Calendar.AppendLog(Sims2Calendar.LogPath, text) then
-        Sims2Calendar.Notify("report saved in Logs\\Calendar\\calendar.log")
+        Sims2Calendar.Notify("Report saved in Logs\\Calendar\\calendar.log")
     elseif Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, text) then
-        Sims2Calendar.Notify("report saved in Logs\\Sims2Calendar.log")
+        Sims2Calendar.Notify("Report saved in Logs\\Sims2Calendar.log")
     else
-        Sims2Calendar.Notify("the report could not be saved.")
+        Sims2Calendar.Notify("The report could not be saved.")
     end
 end
 
@@ -176,6 +176,20 @@ function Sims2Calendar.ClearNextVacation(family, refunded)
     if today.family ~= family then
         return
     end
+    local events = Sims2Calendar.LoadEvents(today)
+    for index = 1, table.getn(events) do
+        local event = events[index]
+        if event.honeymoon then
+            local started, problem = Sims2Calendar.DropEvent(today, event, function()
+                Sims2Calendar.SafeSync()
+                Sims2Calendar.ClearNextVacation(family, refunded + Sims2Calendar.VacationPrice(event.honeymoon))
+            end)
+            if not started then
+                Sims2Calendar.Notify("Not every honeymoon was refunded: " .. tostring(problem))
+            end
+            return
+        end
+    end
     local vacations = Sims2Calendar.LoadVacations(today)
     local leaving = 0
     for index = 1, table.getn(vacations) do
@@ -189,12 +203,12 @@ function Sims2Calendar.ClearNextVacation(family, refunded)
                 Sims2Calendar.ClearNextVacation(family, refunded + Sims2Calendar.VacationPrice(vacation))
             end)
             if not started then
-                Sims2Calendar.Notify("not every vacation was removed: " .. tostring(problem))
+                Sims2Calendar.Notify("Not every vacation was removed: " .. tostring(problem))
             end
             return
         end
     end
-    local text = "the calendar was cleared. §" .. refunded .. " was refunded."
+    local text = "The calendar was cleared. §" .. refunded .. " was refunded."
     if leaving > 0 then
         text = text .. " The vacation that leaves today was kept."
     end
@@ -203,17 +217,19 @@ end
 
 function Sims2Calendar.Clear()
     if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook then
-        Sims2Calendar.Notify("the calendar is busy. Try again in a moment, or use calendarreset first.")
+        Sims2Calendar.Notify("The calendar is busy. Try again in a moment, or use calendarreset first.")
         return
     end
     if not Sims2UI.Confirm("Clear Calendar",
-            "Remove every planned event and vacation of this household? Vacations are refunded.") then
+            "Remove every planned event and vacation of this household?") then
         return
     end
     local today = Sims2Calendar.GetToday()
     local events = Sims2Calendar.LoadEvents(today)
     for index = 1, table.getn(events) do
-        Sims2Calendar.RemoveEvent(today, events[index].dayNumber)
+        if not events[index].honeymoon then
+            Sims2Calendar.RemoveEvent(today, events[index].dayNumber)
+        end
     end
     Sims2Calendar.ResetController()
     Sims2Calendar.SafeSync()

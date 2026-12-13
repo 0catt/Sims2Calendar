@@ -337,10 +337,10 @@ end
 function Sims2Calendar.LotProblem()
     local lot = Sims2Calendar.Global("Current House")
     if not lot or lot <= 0 then
-        return "the calendar only opens on a home lot."
+        return "The calendar only opens on a home lot."
     end
     if Sims2Calendar.Global("Lot Zoning") ~= Sims2Calendar.ResidentialZoning and not Sims2Calendar.IsApartment(lot) then
-        return "the calendar only works on residential lots for now."
+        return "The calendar only works on residential lots for now."
     end
     return nil
 end

@@ -64,6 +64,9 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     view:Show("previousType", table.getn(allowed) > 1)
     view:Show("nextType", table.getn(allowed) > 1)
     view:Show("save", choice.type ~= nil)
+    local honeymoon = choice.type ~= nil and Sims2Calendar.TypeKey(choice.type) == "wedding" and Sims2Calendar.HasVacationHood()
+    view:Show("honeymoon", honeymoon)
+    view:Show("honeymoonLabel", honeymoon)
     return view
 end
 
@@ -96,7 +99,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
     end
 
     if table.getn(sims) == 0 then
-        Sims2Calendar.Notify("no Sims were found in this household")
+        Sims2Calendar.Notify("No Sims were found in this household")
         return false
     end
     local context = Sims2Calendar.NewHostContext(today, day, sims, simTemp)
@@ -173,7 +176,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
         OnOpen = function(window)
             local missing = ShowThumbnails(window)
             if missing then
-                Sims2Calendar.Notify("could not show a Sim's thumbnail. " .. missing)
+                Sims2Calendar.Notify("Could not show a Sim's thumbnail. " .. missing)
             end
             ApplyFixedHour()
             Sims2Calendar.BuildAddEventView(day, sims, choice, context):Apply(window)
@@ -226,7 +229,8 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
                     celebrantName = celebrant and celebrant.name,
                     celebrants = celebrants,
                 }
-                saved = { event = event, sims = sims, day = day, hostName = sim.name }
+                local honeymoon = Sims2Calendar.TypeKey(choice.type) == "wedding" and Sims2Calendar.HasVacationHood() and Sims2UI.GetChecked(window, "honeymoon")
+                saved = { event = event, sims = sims, day = day, hostName = sim.name, honeymoon = honeymoon }
                 Sims2UI.Close(window)
                 return
             else
@@ -238,7 +242,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
     })
     Sims2Calendar.ResumeGame(paused)
     if not ok then
-        Sims2Calendar.Notify("the Add Event window could not open: " .. tostring(problem))
+        Sims2Calendar.Notify("The Add Event window could not open: " .. tostring(problem))
     end
     return saved
 end

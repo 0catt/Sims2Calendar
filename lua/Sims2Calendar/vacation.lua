@@ -1,6 +1,8 @@
 Sims2Calendar = Sims2Calendar or {}
 
 Sims2Calendar.VacationPhoneGuid = tonumber("1318620C", 16)
+Sims2Calendar.HoneymoonPhoneGuid = tonumber("131EE48B", 16)
+Sims2Calendar.HoneymoonCheckFrames = 60
 Sims2Calendar.VacationPhoneTravellers = 1 
 Sims2Calendar.WeekdayGlobal = 34 -- Aka "Current weekday"
 Sims2Calendar.PhoneAttr = { scheduled = 0, dayOfWeek = 1, primarySim = 2, hood = 3, lot = 4,
@@ -27,6 +29,24 @@ function Sims2Calendar.VacationLotName(vacation)
         return lotName
     end
     return "Lot " .. vacation.lot
+end
+
+Sims2Calendar.VacationHoodNames = { "asia", "mountains", "tropics" }
+
+function Sims2Calendar.HasVacationHood()
+    local manager = Sims2Calendar.Try(function() return NeighborhoodManager.new() end)
+    if not manager then
+        return true
+    end
+    for index = 1, table.getn(Sims2Calendar.VacationHoodNames) do
+        local count = Sims2Calendar.Try(function()
+            return manager:getNumNeighborhoodsOfType(Sims2Calendar.VacationHoodNames[index])
+        end)
+        if type(count) ~= "number" or count > 0 then
+            return true
+        end
+    end
+    return false
 end
 
 function Sims2Calendar.VacationHoodType(hood)
@@ -131,24 +151,105 @@ function Sims2Calendar.RemindVacation(vacation)
     Sims2Calendar.SaveVacation(vacation)
 end
 
---- helper function checks for the vacation phone object on lot
-function Sims2Calendar.VacationPhone(today, vacation)
+function Sims2Calendar.PhonesOnDay(today, dayNumber)
+    local phones = {}
+    local daysAway = dayNumber - today.dayNumber
+    if daysAway < 0 or daysAway > 6 then
+        return phones
+    end
     local ids = Sims2Calendar.Try(function()
         return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.VacationPhoneGuid)
     end)
     if type(ids) ~= "table" then
-        return nil
+        return phones
     end
     local attr = Sims2Calendar.PhoneAttr
-    local daysAway = vacation.dayNumber - today.dayNumber
     local weekday = Sims2Calendar.Wrap(GetSimulatorGlobal(Sims2Calendar.WeekdayGlobal) + daysAway, 7)
     for _, id in pairs(ids) do
-        if GetObjectAttribute(id, attr.scheduled) == 1 and GetObjectAttribute(id, attr.dayOfWeek) == weekday and
-            GetObjectAttribute(id, attr.hood) == vacation.hood then
+        if GetObjectAttribute(id, attr.scheduled) == 1 and GetObjectAttribute(id, attr.dayOfWeek) == weekday then
+            table.insert(phones, id)
+        end
+    end
+    return phones
+end
+
+function Sims2Calendar.PhoneBooked(today, dayNumber)
+    return table.getn(Sims2Calendar.PhonesOnDay(today, dayNumber)) > 0
+end
+
+--- helper function checks for the vacation phone object on lot
+function Sims2Calendar.VacationPhone(today, vacation)
+    local attr = Sims2Calendar.PhoneAttr
+    local phones = Sims2Calendar.PhonesOnDay(today, vacation.dayNumber)
+    for index = 1, table.getn(phones) do
+        local id = phones[index]
+        if GetObjectAttribute(id, attr.hood) == vacation.hood and
+            GetObjectAttribute(id, attr.length) == vacation.length and
+            GetObjectAttribute(id, attr.priceMod) == vacation.priceMod and
+            GetObjectAttribute(id, attr.priceDiv) == vacation.priceDiv then
             return id
         end
     end
     return nil
+end
+
+function Sims2Calendar.SimFromObject(today, object)
+    if type(object) ~= "number" or object <= 0 then
+        return nil
+    end
+    local members = Sims2Calendar.FamilyMembers(today.family)
+    for index = 1, table.getn(members) do
+        local nid = members[index]
+        if Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end) == object then
+            return nid
+        end
+    end
+    return nil
+end
+
+function Sims2Calendar.PhoneVacations(today)
+    local vacations = {}
+    local ids = Sims2Calendar.Try(function()
+        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.VacationPhoneGuid)
+    end)
+    if type(ids) ~= "table" then
+        return vacations
+    end
+    local attr = Sims2Calendar.PhoneAttr
+    local weekday = GetSimulatorGlobal(Sims2Calendar.WeekdayGlobal)
+    for _, id in pairs(ids) do
+        local dayOfWeek = GetObjectAttribute(id, attr.dayOfWeek)
+        if GetObjectAttribute(id, attr.scheduled) == 1 and dayOfWeek >= 0 and dayOfWeek <= 6 then
+            local booker = Sims2Calendar.SimFromObject(today, GetObjectAttribute(id, attr.primarySim))
+            table.insert(vacations, {
+                fromPhone = true,
+                booker = booker,
+                bookerName = booker and Sims2Calendar.SimName(booker),
+                dayNumber = today.dayNumber + Sims2Calendar.Wrap(dayOfWeek - weekday, 7),
+                hood = GetObjectAttribute(id, attr.hood),
+                lot = GetObjectAttribute(id, attr.lot),
+                length = GetObjectAttribute(id, attr.length),
+            })
+        end
+    end
+    return vacations
+end
+
+function Sims2Calendar.ShownVacations(today)
+    local shown = {}
+    local saved = Sims2Calendar.LoadVacations(today)
+    for index = 1, table.getn(saved) do
+        if saved[index].handedOff == 0 or Sims2Calendar.VacationPhone(today, saved[index]) then
+            table.insert(shown, saved[index])
+        end
+    end
+    local phoned = Sims2Calendar.PhoneVacations(today)
+    for index = 1, table.getn(phoned) do
+        if not Sims2Calendar.VacationOnDay(shown, phoned[index].dayNumber) then
+            table.insert(shown, phoned[index])
+        end
+    end
+    return shown
 end
 
 --- Check Vacation does the check from when to remove the vacation from the calendar and deliver the handoff to the game
@@ -160,6 +261,8 @@ function Sims2Calendar.CheckVacations(today)
        if vacation.handedOff == 1 and not Sims2Calendar.VacationPhone(today, vacation) then
             Sims2Calendar.Log("vacation: " .. tostring(vacation.bookerName) .. "'s vacation is over, removing it")
             Sims2Calendar.RemoveVacation(today, vacation.dayNumber)
+        elseif vacation.handedOff == 0 and Sims2Calendar.PhoneBooked(today, vacation.dayNumber) then
+            Sims2Calendar.ReplaceVacation(today, vacation)
         elseif daysAway < 0 then
             if vacation.handedOff == 0 then
                 Sims2Calendar.MissVacation(today, vacation)
@@ -207,7 +310,46 @@ function Sims2Calendar.MissVacation(today, vacation)
     end
 end
 
+function Sims2Calendar.ReplaceVacation(today, vacation)
+    local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
+        Sims2Calendar.Notify("Another vacation was booked by phone for the same day, so " ..
+            tostring(vacation.bookerName) .. "'s vacation from the calendar was cancelled and §" ..
+            Sims2Calendar.VacationPrice(vacation) .. " was refunded.")
+    end)
+    if not started then
+        Sims2Calendar.Log("vacation: booked by phone too, the refund will be tried again: " .. tostring(problem))
+    end
+end
+
+function Sims2Calendar.WatchHoneymoon()
+    if not Sims2Calendar.honeymoonWaiting then
+        return
+    end
+    Sims2Calendar.honeymoonFrames = (Sims2Calendar.honeymoonFrames or 0) + 1
+    if Sims2Calendar.honeymoonFrames < Sims2Calendar.HoneymoonCheckFrames then
+        return
+    end
+    Sims2Calendar.honeymoonFrames = 0
+    if not Sims2Calendar.SameLot() then
+        return
+    end
+    local ids = Sims2Calendar.Try(function()
+        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.HoneymoonPhoneGuid)
+    end)
+    if type(ids) ~= "table" then
+        return
+    end
+    for _, id in pairs(ids) do
+        if type(id) == "number" and id > 0 then
+            Sims2Calendar.honeymoonWaiting = nil
+            Sims2Calendar.Notify("Congratulations on the Wedding! The shuttle to take you to your honeymoon is on its way.")
+            return
+        end
+    end
+end
+
 function Sims2Calendar.TickVacations()
+    Sims2Calendar.WatchHoneymoon()
     if not Sims2Calendar.SameLot() then
         Sims2Calendar.vacationHour = nil
         return

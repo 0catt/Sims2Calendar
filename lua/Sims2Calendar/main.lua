@@ -1,10 +1,12 @@
 Sims2Calendar = Sims2Calendar or {}
 
-function Sims2Calendar.OpenFromGame()
+function Sims2Calendar.OpenFromGame(showProblem)
     Sims2Calendar.Run(function()
         local problem = Sims2Calendar.LotProblem()
         if problem then
-            Sims2Calendar.Notify(problem)
+            if showProblem then
+                Sims2Calendar.Notify(problem)
+            end
             return
         end
         Sims2Calendar.OpenCalendar()
@@ -12,8 +14,23 @@ function Sims2Calendar.OpenFromGame()
 end
 
 RegisterCheat("calendar", "calendar: Opens the Sims2Calendar window.", function()
-    Sims2Calendar.OpenFromGame()
+    Sims2Calendar.OpenFromGame(true)
 end)
+
+Sims2Calendar.barChecked = true
+
+function Sims2Calendar.UpdateBarButton()
+    if Sims2Calendar.barChecked then
+        return
+    end
+    local ok, problem = pcall(Sims2Calendar.LotProblem)
+    if not ok then
+        return
+    end
+    if Sims2UI.SetBarButton("calendar", { enabled = problem == nil }) then
+        Sims2Calendar.barChecked = true
+    end
+end
 
 Sims2Calendar.CalendarKey = 77
 Sims2Calendar.ControlKey = 17
@@ -66,7 +83,12 @@ if not Sims2Calendar.scheduleCallbacks then
     Sims2Calendar.scheduleCallbacks = true
     AddGameCallback(Delegates.OnLotLoaded, function()
         Sims2Calendar.leftLot = false
+        Sims2Calendar.barChecked = false
         Sims2Calendar.ForgetLot()
+        if not Sims2Calendar.FrameworkReady() then
+            Sims2Calendar.WarnNoFramework()
+            return
+        end
         local ok, problem = pcall(Sims2Calendar.LotProblem)
         if not ok or problem then
             return
@@ -89,9 +111,13 @@ if not Sims2Calendar.scheduleCallbacks then
         end, 0)
     end
     AddGameCallback(Delegates.OnFrameUpdate, function()
+        if not Sims2Calendar.FrameworkReady() then
+            return
+        end
+        pcall(Sims2Calendar.UpdateBarButton)
         local ok, problem = pcall(Sims2Calendar.CheckStarted)
         if not ok then
-            Sims2Calendar.Log("schedule check failed: " .. tostring(problem))
+            Sims2Calendar.LogProblem("schedule check", problem)
         end
         if Sims2Calendar.seasonCheck then
             ok, problem = pcall(Sims2Calendar.TickSeasonCheck)
@@ -103,13 +129,13 @@ if not Sims2Calendar.scheduleCallbacks then
         if Sims2Calendar.TickVacations then
             ok, problem = pcall(Sims2Calendar.TickVacations)
             if not ok then
-                Sims2Calendar.Log("vacation check failed: " .. tostring(problem))
+                Sims2Calendar.LogProblem("vacation check", problem)
             end
         end
         ok, problem = pcall(Sims2Calendar.TickCalendar)
         if not ok then
             Sims2Calendar.liveCalendar = nil
-            Sims2Calendar.Log("calendar update failed: " .. tostring(problem))
+            Sims2Calendar.LogProblem("calendar update", problem)
         end
     end, 0)
 end

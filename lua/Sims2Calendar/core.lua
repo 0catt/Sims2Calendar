@@ -1,9 +1,13 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.0-rc1"
+Sims2Calendar.Version = "1.0.0-rc2"
 
+
+function Sims2Calendar.FrameworkReady()
+    return Sims2UI ~= nil and Sims2UI.Layout ~= nil and Sims2UI.Available ~= nil and Sims2UI.Available()
+end
 
 function Sims2Calendar.MissingFile()
-    if not Sims2UI or not Sims2UI.Layout or not Sims2UI.Available() then
+    if not Sims2Calendar.FrameworkReady() then
         return "Sims2UIFramework"
     end
     local needed = {
@@ -51,14 +55,37 @@ end
 
 function Sims2Calendar.Notify(message) -- to fire game notifications
     Sims2Calendar.Log(message)
-    Sims2UI.Notify("Sims2Calendar: " .. message)
+    if Sims2UI and Sims2UI.Notify then
+        Sims2UI.Notify(message)
+    else
+        nUI.ShowTextNotification(1,message, 0, 0, 30, 0)
+    end
+end
+
+Sims2Calendar.lastProblems = {}
+
+function Sims2Calendar.LogProblem(check, problem)
+    local message = check .. " failed: " .. tostring(problem)
+    if Sims2Calendar.lastProblems[check] == message then
+        return
+    end
+    Sims2Calendar.lastProblems[check] = message
+    Sims2Calendar.Log(message)
+end
+
+function Sims2Calendar.WarnNoFramework()
+    if Sims2Calendar.frameworkWarned then
+        return
+    end
+    Sims2Calendar.frameworkWarned = true
+    Sims2Calendar.Notify("Sims2Calendar: Sims2UIFramework is not installed or did not load")
 end
 
 function Sims2Calendar.Run(action)
     local missing = Sims2Calendar.MissingFile()
     if missing then
         if missing == "Sims2UIFramework" then
-            Sims2Calendar.Notify("Sims2UIFramework is not installed or did not load")
+            Sims2Calendar.Notify("Sims2Calendar: Sims2UIFramework is not installed or did not load")
         else
             Sims2Calendar.Notify(missing .. " did not load. Check Lua\\Sims2Calendar for errors.")
         end
