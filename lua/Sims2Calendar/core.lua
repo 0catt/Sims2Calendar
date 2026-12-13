@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.0-rc2"
+Sims2Calendar.Version = "1.0.0-rc3"
 
 
 function Sims2Calendar.FrameworkReady()
@@ -36,15 +36,28 @@ Sims2Calendar.LogFolder = GetUserDirectory() .. "/Logs/Calendar/"
 Sims2Calendar.LogPath = Sims2Calendar.LogFolder .. "calendar.log"
 Sims2Calendar.FallbackLogPath = GetUserDirectory() .. "/Logs/Sims2Calendar.log"
 
+function Sims2Calendar.OpenLog(path, mode)
+    if Sims2UI and Sims2UI.OpenFile then
+        return Sims2UI.OpenFile(path, mode)
+    end
+    return io.open(path, mode)
+end
+
 function Sims2Calendar.AppendLog(path, message)
     local ok, written = pcall(function()
-        local text = ReadFile(path) or ""
-        if string.len(text) > 50000 then
-            text = ""
+        local file = Sims2Calendar.OpenLog(path, "a")
+        if file and file:seek("end") > 50000 then
+            file:close()
+            file = Sims2Calendar.OpenLog(path, "w")
         end
-        return WriteFile(path, text .. message .. "\n")
+        if not file then
+            return false
+        end
+        file:write(message .. "\n")
+        file:close()
+        return true
     end)
-    return ok and written ~= false
+    return ok and written
 end
 
 function Sims2Calendar.Log(message)
