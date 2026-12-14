@@ -32,12 +32,12 @@ jobs:
         run: |
           $name = "Sims2Calendar-v${{ steps.version.outputs.version }}"
           $stage = "stage"
-          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets", "$stage/Downloads", "$stage/Logs/Calendar" | Out-Null
+          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets", "$stage/Downloads", "$stage/Lua/Sims2Calendar/logs" | Out-Null
           Copy-Item lua/Sims2Calendar/*.lua "$stage/Lua/Sims2Calendar/"
           Copy-Item assets/*.png "$stage/Lua/Sims2Calendar/assets/"
-          Copy-Item simpe/sims2calendar.package "$stage/Downloads/"
+          Copy-Item packages/sims2calendar.package, packages/sims2calendar_SeasonLength7_OPTIONAL.package "$stage/Downloads/"
           Push-Location $stage
-          7z a "../$name.zip" Lua Downloads Logs
+          7z a "../$name.zip" Lua Downloads
           Pop-Location
           "ZIP=$name.zip" >> $env:GITHUB_ENV
 

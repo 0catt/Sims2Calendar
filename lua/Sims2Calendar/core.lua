@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.0-rc3"
+Sims2Calendar.Version = "1.0.0"
 
 
 function Sims2Calendar.FrameworkReady()
@@ -32,7 +32,7 @@ function Sims2Calendar.MissingFile()
     return nil
 end
 
-Sims2Calendar.LogFolder = GetUserDirectory() .. "/Logs/Calendar/"
+Sims2Calendar.LogFolder = GetUserDirectory() .. "/Lua/Sims2Calendar/logs/"
 Sims2Calendar.LogPath = Sims2Calendar.LogFolder .. "calendar.log"
 Sims2Calendar.FallbackLogPath = GetUserDirectory() .. "/Logs/Sims2Calendar.log"
 

@@ -31,6 +31,10 @@ function Sims2Calendar.Clock24()
     return Sims2Calendar.Setting("clock24", true)
 end
 
+function Sims2Calendar.TroubleshootingShown()
+    return Sims2Calendar.Setting("troubleshooting", false)
+end
+
 function Sims2Calendar.WindowSize()
     local size = Sims2Calendar.Setting("windowsize", "medium")
     if Sims2Calendar.WindowSizes and Sims2Calendar.WindowSizes[size] then
@@ -40,7 +44,7 @@ function Sims2Calendar.WindowSize()
 end
 
 function Sims2Calendar.SettingsControls(L, width)
-    return {
+    local controls = {
         L.Title({ x = 16, y = 10, width = width - 32, height = 30, text = "Events" }),
         L.Checkbox({ id = "calNewYear", x = 16, y = 54, width = 20, height = 14 }),
         L.Text({ x = 42, y = 48, width = width - 58, height = 26, text = "Allow planning New Year's Bash" }),
@@ -73,21 +77,25 @@ function Sims2Calendar.SettingsControls(L, width)
             text = "Run Adjust Seasons Script" }),
         L.Text({ x = 266, y = 450, width = width - 282, height = 24, font = "DefaultFont11",
             text = "Adjust the season remaining days to match the calendar" }),
-        L.Separator({ x = 16, y = 490, width = width - 32 }),
-        L.Title({ x = 16, y = 498, width = width - 32, height = 30, text = "Testing" }),
-        L.Button({ id = "calReport", x = 16, y = 534, width = 160, height = 28, text = "Save Report",
-            tip = "Save the calendar's state to the log" }),
-        L.Button({ id = "calReset", x = 186, y = 534, width = 160, height = 28, text = "Reset Calendar",
-            tip = "Helps reset the calendar if it's stuck" }),
-        L.Button({ id = "calClear", x = 356, y = 534, width = 160, height = 28, text = "Clear Calendar",
-            tip = "Removes all planned events and vacations" }),
     }
+    if Sims2Calendar.TroubleshootingShown() then
+        table.insert(controls, L.Separator({ x = 16, y = 490, width = width - 32 }))
+        table.insert(controls, L.Title({ x = 16, y = 498, width = width - 32, height = 30, text = "Troubleshooting" }))
+        table.insert(controls, L.Button({ id = "calReport", x = 16, y = 534, width = 160, height = 28,
+            text = "Save Report", tip = "Save the calendar's state to the log" }))
+        table.insert(controls, L.Button({ id = "calReset", x = 186, y = 534, width = 160, height = 28,
+            text = "Reset Calendar", tip = "Helps reset the calendar if it's stuck" }))
+        table.insert(controls, L.Button({ id = "calClear", x = 356, y = 534, width = 160, height = 28,
+            text = "Clear Calendar", tip = "Removes all planned events and vacations" }))
+    end
+    return controls
 end
 
 function Sims2Calendar.SaveSettings(window)
     Sims2Calendar.SetSetting("newyearsbash", Sims2UI.GetChecked(window, "calNewYear") and true or false)
     Sims2Calendar.SetSetting("standinhost", Sims2UI.GetChecked(window, "calStandIn") and true or false)
     Sims2Calendar.SetSetting("clock24", Sims2UI.GetChecked(window, "calClock24") and true or false)
+    Sims2Calendar.SetSetting("troubleshooting", Sims2Calendar.TroubleshootingShown())
     local hours = Sims2UI.GetNumber(window, "calWaitHours")
     if hours then
         Sims2Calendar.SetSetting("waitminutes", hours * 60)

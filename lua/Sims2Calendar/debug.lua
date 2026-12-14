@@ -135,7 +135,7 @@ function Sims2Calendar.Report()
     table.insert(lines, "===== end of report =====")
     local text = table.concat(lines, "\n")
     if Sims2Calendar.AppendLog(Sims2Calendar.LogPath, text) then
-        Sims2Calendar.Notify("Report saved in Logs\\Calendar\\calendar.log")
+        Sims2Calendar.Notify("Report saved in Lua\\Sims2Calendar\\logs\\calendar.log")
     elseif Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, text) then
         Sims2Calendar.Notify("Report saved in Logs\\Sims2Calendar.log")
     else
