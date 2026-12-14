@@ -1,3 +1,5 @@
+![Example](demo.png)
+
 ## Requirements
 
 - The Sims 2 Legacy Collection / Ultimate Collection
@@ -14,7 +16,7 @@ Install TS2 Extender and Sims2UIFramework first. Then copy the `Lua` and `Downlo
 - Legacy Collection: `Documents\EA Games\The Sims 2 Legacy\`
 - Ultimate Collection: `Documents\EA Games\The Sims™ 2 Ultimate Collection\`
 
-`sims2calendar_SeasonLength7_OPTIONAL.package` makes every season 7 days long. Delete it if you don't want that, or if you already use another season length mod.
+`sims2calendar_SeasonLength7_OPTIONAL.package` inside `Downloads` makes every season 7 days long. Delete it if you don't want that, or if you already use another season length mod.
 
 ## Opening the calendar
 
