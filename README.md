@@ -61,8 +61,8 @@ Please don't reupload Sims2Calendar or share changed versions without asking me 
 
 ## Credits
 
-- **TS2 Extender** (https://github.com/LazyDuchess/TS2-Extender) by the Amazing LazyDuchess ♥. The calendar requires it: it runs the Lua scripts.
-- **Sims2UIFramework** (https://github.com/0catt/Sims2UIFramework). The calendar's windows are built with it.
+- **TS2 Extender** (https://github.com/LazyDuchess/TS2-Extender) by the Amazing LazyDuchess ♥.
+- **Sims2UIFramework** (https://github.com/0catt/Sims2UIFramework).
 - **SimPE**, used to create and edit the calendar's `.package` file.
 - **Lua 5.0**, Copyright © 1994–2006 Lua.org, PUC-Rio, released under the MIT license. The calendar runs on the game's own copy of Lua. Lua is not included in this project.
 - **The Sims 2** is a trademark of Electronic Arts Inc. The party planning reuses the game's own phone party behaviours, and the icons come from the game's files.
