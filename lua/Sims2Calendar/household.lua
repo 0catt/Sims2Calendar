@@ -169,6 +169,23 @@ function Sims2Calendar.HouseholdSims(today)
     return sims
 end
 
+Sims2Calendar.TVCategory = 10
+
+function Sims2Calendar.LotHasTV()
+    local ids = Sims2Calendar.Try(function()
+        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByObjectDataField, ObjData.category, Sims2Calendar.TVCategory)
+    end)
+    if type(ids) ~= "table" then
+        return nil
+    end
+    for _, id in pairs(ids) do
+        if Sims2Calendar.Try(function() return GetObjectData(id, ObjData.category) end) == Sims2Calendar.TVCategory then
+            return true
+        end
+    end
+    return false
+end
+
 function Sims2Calendar.NewHostContext(today, day, sims, household)
     return {
         today = today,
@@ -178,6 +195,7 @@ function Sims2Calendar.NewHostContext(today, day, sims, household)
         zoning = Sims2Calendar.Global("Lot Zoning"),
         neighborhoodType = Sims2Calendar.Global("Neighborhood Type"),
         apartment = Sims2Calendar.IsApartment(Sims2Calendar.Global("Current House")),
+        hasTV = Sims2Calendar.LotHasTV(),
     }
 end
 
@@ -270,7 +288,7 @@ Sims2Calendar.HostRules = {
         return context.apartment and Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
     end,
     sports = function(sim, context)
-        return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
+        return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and context.hasTV ~= false
     end,
     newYear = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and

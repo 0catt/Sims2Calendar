@@ -59,31 +59,8 @@ function Sims2Calendar.DayNumber(year, month, day)
     return era * 146097 + dayOfEra
 end
 
-function Sims2Calendar.FindObjects(guid)
-    local manager = GlobalObjManager
-    if not manager or not ObjectManager then
-        return nil
-    end
-    local attempts = {
-        function() return manager:getObjectIds(ObjectManager.kQuery_ByGUID, guid) end,
-        function() return manager:getObjectIds(guid, ObjectManager.kQuery_ByGUID) end,
-        function() return ObjectManager.getObjectIds(manager, ObjectManager.kQuery_ByGUID, guid) end,
-    }
-    for index = 1, table.getn(attempts) do
-        local ok, ids = pcall(attempts[index])
-        if ok and type(ids) == "table" then
-            for _, id in pairs(ids) do
-                if type(id) == "number" then
-                    return id
-                end
-            end
-        end
-    end
-    return nil
-end
-
 function Sims2Calendar.ClimateStoredDay()
-    local controller = Sims2Calendar.FindObjects(Sims2Calendar.ClimateGuid)
+    local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
     if not controller then
         return nil
     end

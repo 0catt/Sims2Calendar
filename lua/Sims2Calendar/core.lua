@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.0"
+Sims2Calendar.Version = "1.0.1"
 
 
 function Sims2Calendar.FrameworkReady()
@@ -60,7 +60,26 @@ function Sims2Calendar.AppendLog(path, message)
     return ok and written
 end
 
+function Sims2Calendar.LogTime()
+    local text = ""
+    if os and os.date then
+        local ok, clock = pcall(os.date, "%H:%M:%S")
+        if ok and clock then
+            text = clock .. " "
+        end
+    end
+    local ok, game = pcall(function()
+        local G = Sims2Calendar.Global
+        return string.format("%d-%d-%d %02d:%02d", G("Year"), G("Month"), G("Day of Month"), G("Hour"), G("Minute"))
+    end)
+    if ok and game then
+        text = text .. "[" .. game .. "] "
+    end
+    return text
+end
+
 function Sims2Calendar.Log(message)
+    message = Sims2Calendar.LogTime() .. message
     if not Sims2Calendar.AppendLog(Sims2Calendar.LogPath, message) then
         Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, message)
     end
@@ -140,6 +159,21 @@ function Sims2Calendar.Try(...)
         end
     end
     return nil
+end
+
+function Sims2Calendar.ObjectIds(guid)
+    local ids = Sims2Calendar.Try(function()
+        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, guid)
+    end)
+    local found = {}
+    if type(ids) == "table" then
+        for _, id in pairs(ids) do
+            if type(id) == "number" and id > 0 then
+                table.insert(found, id)
+            end
+        end
+    end
+    return found
 end
 
 function Sims2Calendar.FlagSet(value, flag)

@@ -149,6 +149,7 @@ function Sims2Calendar.ResetController()
     Sims2Calendar.vacationBook = nil
     Sims2Calendar.pending = nil
     Sims2Calendar.armedEvent = nil
+    Sims2Calendar.scheduledKey = nil
     Sims2Calendar.scheduleController = nil
     Sims2Calendar.controllerId = nil
     Sims2Calendar.controllerCreated = false

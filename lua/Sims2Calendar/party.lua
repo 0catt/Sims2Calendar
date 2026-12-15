@@ -121,13 +121,21 @@ function Sims2Calendar.Arm(controller, event)
         SetObjectAttribute(controller, Sims2Calendar.Attr.Armed, 1)
     end
     Sims2Calendar.armedEvent = event
-    Sims2Calendar.Log("armed " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) ..
+    local key = controller .. ":" .. event.dayNumber .. ":" .. tostring(event.type) .. ":" .. tostring(event.host) .. ":" ..
+        Sims2Calendar.CallHour(event) .. ":" .. Sims2Calendar.CallMinute(event)
+    if Sims2Calendar.scheduledKey == key then
+        return
+    end
+    Sims2Calendar.scheduledKey = key
+    Sims2Calendar.Log("scheduled " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) ..
         " for " .. year .. "-" .. month .. "-" .. day .. " " ..
-        Sims2Calendar.HourText(Sims2Calendar.CallHour(event), Sims2Calendar.CallMinute(event)))
+        Sims2Calendar.HourText(Sims2Calendar.CallHour(event), Sims2Calendar.CallMinute(event)) ..
+        " on controller " .. controller)
 end
 
 function Sims2Calendar.Disarm(controller)
     Sims2Calendar.armedEvent = nil
+    Sims2Calendar.scheduledKey = nil
     if controller then
         SetObjectAttribute(controller, Sims2Calendar.Attr.Armed, 0)
     end
@@ -358,10 +366,44 @@ function Sims2Calendar.RemoveIdleController()
     if Sims2Calendar.LotProblem() then
         return
     end
-    local controller = Sims2Calendar.FindController()
-    if controller then
-        Sims2Calendar.RemoveController(controller)
+    local family = Sims2Calendar.Global("Current Family")
+    if type(family) ~= "number" or family <= 0 then
+        return
     end
+    local controller = Sims2Calendar.FindController()
+    if not controller then
+        return
+    end
+    local today = Sims2Calendar.GetToday()
+    local events = Sims2Calendar.LoadEvents(today)
+    if table.getn(events) > 0 then
+        Sims2Calendar.Log("kept controller " .. controller .. ": " .. table.getn(events) .. " events planned")
+        return
+    end
+    Sims2Calendar.RemoveController(controller)
+end
+
+function Sims2Calendar.HourlySync()
+    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or
+        (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
+        return
+    end
+    local hour = Sims2Calendar.Global("Hour")
+    if hour == Sims2Calendar.syncHour then
+        return
+    end
+    if not Sims2Calendar.SameLot() then
+        return
+    end
+    if Sims2Calendar.syncHour == nil then
+        Sims2Calendar.syncHour = hour
+        return
+    end
+    Sims2Calendar.syncHour = hour
+    if (Sims2Calendar.armedEvent or Sims2Calendar.pending) and Sims2Calendar.IsController(Sims2Calendar.scheduleController) then
+        return
+    end
+    Sims2Calendar.SafeSync()
 end
 
 function Sims2Calendar.SafeSync()
@@ -395,6 +437,8 @@ function Sims2Calendar.ForgetLot()
     Sims2Calendar.controllerCreated = false
     Sims2Calendar.pending = nil
     Sims2Calendar.armedEvent = nil
+    Sims2Calendar.scheduledKey = nil
+    Sims2Calendar.syncHour = nil
     Sims2Calendar.scannedParty = nil
     Sims2Calendar.liveCalendar = nil
     Sims2Calendar.honeymoonWaiting = nil
@@ -565,15 +609,10 @@ function Sims2Calendar.FindPartyController(quick)
         return Sims2Calendar.IsPartyController(Sims2Calendar.scannedParty) and Sims2Calendar.scannedParty or nil
     end
     Sims2Calendar.scannedParty = nil
-    local ids = Sims2Calendar.Try(function()
-        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.PartyControllerGuid)
-    end)
-    if type(ids) == "table" then
-        for _, found in pairs(ids) do
-            if Sims2Calendar.IsPartyController(found) then
-                Sims2Calendar.scannedParty = found
-                return found
-            end
+    for _, found in pairs(Sims2Calendar.ObjectIds(Sims2Calendar.PartyControllerGuid)) do
+        if Sims2Calendar.IsPartyController(found) then
+            Sims2Calendar.scannedParty = found
+            return found
         end
     end
     return nil
@@ -582,18 +621,7 @@ end
 Sims2Calendar.NewYearControllerGuid = tonumber("6C7C5AC1", 16)
 
 function Sims2Calendar.NewYearRunning()
-    local ids = Sims2Calendar.Try(function()
-        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.NewYearControllerGuid)
-    end)
-    if type(ids) ~= "table" then
-        return false
-    end
-    for _, found in pairs(ids) do
-        if type(found) == "number" and found > 0 then
-            return true
-        end
-    end
-    return false
+    return table.getn(Sims2Calendar.ObjectIds(Sims2Calendar.NewYearControllerGuid)) > 0
 end
 
 function Sims2Calendar.PartyType(id, kind)

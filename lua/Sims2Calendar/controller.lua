@@ -115,15 +115,10 @@ function Sims2Calendar.FindController()
     end
     local guids = { Sims2Calendar.ControllerGuid, Sims2Calendar.ControllerGuid - 4294967296 }
     for _, guid in pairs(guids) do
-        local ids = Sims2Calendar.Try(function()
-            return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, guid)
-        end)
-        if type(ids) == "table" then
-            for _, id in pairs(ids) do
-                if Sims2Calendar.IsController(id) then
-                    Sims2Calendar.controllerId = id
-                    return id
-                end
+        for _, id in pairs(Sims2Calendar.ObjectIds(guid)) do
+            if Sims2Calendar.IsController(id) then
+                Sims2Calendar.controllerId = id
+                return id
             end
         end
     end
@@ -181,20 +176,48 @@ function Sims2Calendar.HasMet(hostNid, otherNid)
     return false
 end
 
-function Sims2Calendar.GuestCandidates(hostNid, household)
+Sims2Calendar.ReservedFamily = 32765
+Sims2Calendar.VacationFamilies = { first = 32740, last = 32754 }
+Sims2Calendar.HouseNumberField = 6
+
+function Sims2Calendar.PartyAble(nid)
+    local family = Sims2Calendar.PersonField(nid, "family number")
+    if family == 0 or family == Sims2Calendar.ReservedFamily then
+        return false
+    end
+    if type(family) == "number" and family >= Sims2Calendar.VacationFamilies.first and
+        family <= Sims2Calendar.VacationFamilies.last then
+        return false
+    end
+    local age = Sims2Calendar.PersonField(nid, "Person Age")
+    if type(age) == "number" and age < Sims2Calendar.Ages.child then
+        return false
+    end
+    local house = Sims2Calendar.Try(function() return GetNeighborData(nid, Sims2Calendar.HouseNumberField) end)
+    if house ~= nil and house == Sims2Calendar.Global("Current House") then
+        return false
+    end
+    return true
+end
+
+function Sims2Calendar.GuestCandidates(hostNid, household, fiance)
     local skip = { [hostNid] = true }
     for index = 1, table.getn(household) do
         skip[household[index].nid] = true
+    end
+    local members = Sims2Calendar.FamilyMembers(Sims2Calendar.Global("Current Family"))
+    for index = 1, table.getn(members) do
+        skip[members[index]] = true
     end
     local candidates = {}
     local all = Sims2Calendar.AllNeighborIds()
     for index = 1, table.getn(all) do
         local nid = all[index]
-        if not skip[nid] and Sims2Calendar.HasMet(hostNid, nid) then
+        if not skip[nid] and (Sims2Calendar.HasMet(hostNid, nid) or (fiance and Sims2Calendar.HasMet(fiance, nid))) then
             local neighbor = Sims2Calendar.Try(function() return Neighbor.new(nid) end)
             local alive = neighbor and Sims2Calendar.Try(function() return neighbor:IsAlive() end)
             local pet = neighbor and Sims2Calendar.Try(function() return neighbor:IsPet() end)
-            if alive ~= false and pet ~= true then
+            if alive ~= false and pet ~= true and Sims2Calendar.PartyAble(nid) then
                 candidates[table.getn(candidates) + 1] = nid
             end
         end
@@ -386,7 +409,11 @@ function Sims2Calendar.PickGuests(hostNid, eventType, household, done)
     if not controller then
         return false, "could not create the calendar controller. Is sims2calendar.package installed?"
     end
-    local candidates = Sims2Calendar.GuestCandidates(hostNid, household)
+    local fiance = nil
+    if Sims2Calendar.TypeKey(eventType) == "wedding" then
+        fiance = Sims2Calendar.PartnerWith(hostNid, Sims2Calendar.RelationshipFlags.engaged)
+    end
+    local candidates = Sims2Calendar.GuestCandidates(hostNid, household, fiance)
     SetObjectArray(controller, Sims2Calendar.GuestArray, candidates)
     SetObjectAttribute(controller, Sims2Calendar.Attr.Title, (Sims2Calendar.TypeInfo(eventType) or Sims2Calendar.Types.house).guestTitle)
     SetObjectAttribute(controller, Sims2Calendar.Attr.Request, Sims2Calendar.Code.PickGuests)

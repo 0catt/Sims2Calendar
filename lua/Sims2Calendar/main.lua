@@ -79,12 +79,31 @@ if not Sims2Calendar.hotkeyCallback then
     end, 0)
 end
 
+function Sims2Calendar.FinishLotLoad()
+    if not Sims2Calendar.lotLoading then
+        return
+    end
+    local family = Sims2Calendar.Global("Current Family")
+    if type(family) ~= "number" or family <= 0 then
+        return
+    end
+    Sims2Calendar.lotLoading = nil
+    Sims2Calendar.loadedLot = Sims2Calendar.Global("Current House")
+    Sims2Calendar.Log("lot loaded: lot " .. tostring(Sims2Calendar.loadedLot) .. ", family " .. family)
+    Sims2Calendar.SafeSync()
+    if Sims2Calendar.QueueSeasonCheck then
+        pcall(Sims2Calendar.QueueSeasonCheck)
+    end
+    pcall(Sims2Calendar.RemoveIdleController)
+end
+
 if not Sims2Calendar.scheduleCallbacks then
     Sims2Calendar.scheduleCallbacks = true
     AddGameCallback(Delegates.OnLotLoaded, function()
         Sims2Calendar.leftLot = false
         Sims2Calendar.barChecked = false
         Sims2Calendar.ForgetLot()
+        Sims2Calendar.lotLoading = nil
         if not Sims2Calendar.FrameworkReady() then
             Sims2Calendar.WarnNoFramework()
             return
@@ -93,16 +112,12 @@ if not Sims2Calendar.scheduleCallbacks then
         if not ok or problem then
             return
         end
-        Sims2Calendar.loadedLot = Sims2Calendar.Global("Current House")
-        Sims2Calendar.SafeSync()
-        if Sims2Calendar.QueueSeasonCheck then
-            pcall(Sims2Calendar.QueueSeasonCheck)
-        end
-        pcall(Sims2Calendar.RemoveIdleController)
+        Sims2Calendar.lotLoading = true
     end, 0)
     if Delegates.OnNeighborhoodLoaded then
         AddGameCallback(Delegates.OnNeighborhoodLoaded, function()
             Sims2Calendar.leftLot = true
+            Sims2Calendar.lotLoading = nil
             Sims2Calendar.seasonCheck = nil
             Sims2Calendar.ForgetLot()
             Sims2Calendar.guestPick = nil
@@ -115,9 +130,18 @@ if not Sims2Calendar.scheduleCallbacks then
             return
         end
         pcall(Sims2Calendar.UpdateBarButton)
-        local ok, problem = pcall(Sims2Calendar.CheckStarted)
+        local ok, problem = pcall(Sims2Calendar.FinishLotLoad)
+        if not ok then
+            Sims2Calendar.lotLoading = nil
+            Sims2Calendar.LogProblem("lot load", problem)
+        end
+        ok, problem = pcall(Sims2Calendar.CheckStarted)
         if not ok then
             Sims2Calendar.LogProblem("schedule check", problem)
+        end
+        ok, problem = pcall(Sims2Calendar.HourlySync)
+        if not ok then
+            Sims2Calendar.LogProblem("hourly check", problem)
         end
         if Sims2Calendar.seasonCheck then
             ok, problem = pcall(Sims2Calendar.TickSeasonCheck)

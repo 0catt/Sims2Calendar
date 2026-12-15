@@ -157,12 +157,7 @@ function Sims2Calendar.PhonesOnDay(today, dayNumber)
     if daysAway < 0 or daysAway > 6 then
         return phones
     end
-    local ids = Sims2Calendar.Try(function()
-        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.VacationPhoneGuid)
-    end)
-    if type(ids) ~= "table" then
-        return phones
-    end
+    local ids = Sims2Calendar.ObjectIds(Sims2Calendar.VacationPhoneGuid)
     local attr = Sims2Calendar.PhoneAttr
     local weekday = Sims2Calendar.Wrap(GetSimulatorGlobal(Sims2Calendar.WeekdayGlobal) + daysAway, 7)
     for _, id in pairs(ids) do
@@ -209,12 +204,7 @@ end
 
 function Sims2Calendar.PhoneVacations(today)
     local vacations = {}
-    local ids = Sims2Calendar.Try(function()
-        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.VacationPhoneGuid)
-    end)
-    if type(ids) ~= "table" then
-        return vacations
-    end
+    local ids = Sims2Calendar.ObjectIds(Sims2Calendar.VacationPhoneGuid)
     local attr = Sims2Calendar.PhoneAttr
     local weekday = GetSimulatorGlobal(Sims2Calendar.WeekdayGlobal)
     for _, id in pairs(ids) do
@@ -333,29 +323,20 @@ function Sims2Calendar.WatchHoneymoon()
     if not Sims2Calendar.SameLot() then
         return
     end
-    local ids = Sims2Calendar.Try(function()
-        return GlobalObjManager:getObjectIds(ObjectManager.kQuery_ByGUID, Sims2Calendar.HoneymoonPhoneGuid)
-    end)
-    if type(ids) ~= "table" then
-        return
-    end
-    for _, id in pairs(ids) do
-        if type(id) == "number" and id > 0 then
-            Sims2Calendar.honeymoonWaiting = nil
-            Sims2Calendar.Notify("Congratulations on the Wedding! The shuttle to take you to your honeymoon is on its way.")
-            return
-        end
+    if table.getn(Sims2Calendar.ObjectIds(Sims2Calendar.HoneymoonPhoneGuid)) > 0 then
+        Sims2Calendar.honeymoonWaiting = nil
+        Sims2Calendar.Notify("Congratulations on the Wedding! The shuttle to take you to your honeymoon is on its way.")
     end
 end
 
 function Sims2Calendar.TickVacations()
     Sims2Calendar.WatchHoneymoon()
-    if not Sims2Calendar.SameLot() then
-        Sims2Calendar.vacationHour = nil
-        return
-    end
     local hour = Sims2Calendar.Global("Hour")
     if hour == Sims2Calendar.vacationHour then
+        return
+    end
+    if not Sims2Calendar.SameLot() then
+        Sims2Calendar.vacationHour = nil
         return
     end
     Sims2Calendar.vacationHour = hour
