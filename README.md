@@ -66,6 +66,6 @@ Please don't reupload Sims2Calendar or share changed versions without asking me 
 - **SimPE**, used to create and edit the calendar's `.package` file.
 - **Lua 5.0**, Copyright © 1994–2006 Lua.org, PUC-Rio, released under the MIT license. The calendar runs on the game's own copy of Lua. Lua is not included in this project.
 - **The Sims 2** is a trademark of Electronic Arts Inc. The party planning reuses the game's own phone party behaviours, and the icons come from the game's files.
-- Special thanks to my friend @vida for making the UI elements for the calendar, like the season icons & the UI recoloring
+- Special thanks to my friend [@vida](https://www.instagram.com/_vida__art_) for making the UI elements for the calendar, like the season icons & the UI recoloring
 
 Sims2Calendar is a fan-made mod and is not affiliated with or endorsed by Electronic Arts or Maxis.
