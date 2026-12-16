@@ -3,8 +3,7 @@
 ## Requirements
 
 - The Sims 2 Legacy Collection / Ultimate Collection
-- Seasons
-- TS2 Extender
+- [TS2 Extender](https://github.com/LazyDuchess/TS2-Extender)
 - [Sims2UIFramework](https://github.com/0catt/Sims2UIFramework) 0.4.6 or newer
 
 Sims2RPC and `TS2Hook.dll` are not supported.
