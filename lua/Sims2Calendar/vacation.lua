@@ -331,12 +331,12 @@ end
 
 function Sims2Calendar.TickVacations()
     Sims2Calendar.WatchHoneymoon()
-    local hour = Sims2Calendar.Global("Hour")
-    if hour == Sims2Calendar.vacationHour then
+    if not Sims2Calendar.SameLot() then -- same issues as HourlySync(), possible crash fix, calendar tried to read the hour before it was available. I wasn't able to replicate it though. 
+        Sims2Calendar.vacationHour = nil
         return
     end
-    if not Sims2Calendar.SameLot() then
-        Sims2Calendar.vacationHour = nil
+    local hour = Sims2Calendar.Global("Hour")
+    if hour == Sims2Calendar.vacationHour then
         return
     end
     Sims2Calendar.vacationHour = hour

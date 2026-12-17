@@ -388,11 +388,11 @@ function Sims2Calendar.HourlySync()
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
         return
     end
-    local hour = Sims2Calendar.Global("Hour")
-    if hour == Sims2Calendar.syncHour then
+    if not Sims2Calendar.SameLot() then  -- possible crash fix, calendar tried to read the hour before it was available. I wasn't able to replicate it though. 
         return
     end
-    if not Sims2Calendar.SameLot() then
+    local hour = Sims2Calendar.Global("Hour") 
+    if hour == Sims2Calendar.syncHour then
         return
     end
     if Sims2Calendar.syncHour == nil then

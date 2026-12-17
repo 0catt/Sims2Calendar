@@ -176,6 +176,33 @@ Sims2Calendar.JobNames = {
     [tonumber("6CA07BDC", 16)] = "Slacker",
 }
 
+function Sims2Calendar.JobName(job)
+    if not job then
+        return "Work"
+    end
+    local name = Sims2Calendar.JobNames[job.guid]
+    if name then
+        return name
+    end
+    name = Sims2Calendar.Try(function()
+        if GlobalObjManager:isValidObjectGUID(job.guid) then
+            return GetCatalogName(job.guid)
+        end
+    end)
+    if type(name) == "string" and name ~= "" then
+        return name
+    end
+    return "Work"
+end
+
+function Sims2Calendar.JobIconKey(job)
+    local icon = Sims2Calendar.JobIcon(job)
+    if icon then
+        return icon
+    end
+    return "work" .. tostring(job.guid)
+end
+
 function Sims2Calendar.JobIcon(job)
     local group = job and Sims2Calendar.JobIconGroups[job.guid]
     if group then
@@ -246,8 +273,8 @@ function Sims2Calendar.ScheduleOn(sims, day, today)
         end
         local timed = {}
         if Sims2Calendar.Busy(sim.job, day) then
-            local jobIcon = Sims2Calendar.JobIcon(sim.job)
-            table.insert(timed, { kind = "work", icon = jobIcon or "work", start = sim.job.start,
+            local jobIcon = Sims2Calendar.JobIconKey(sim.job)
+            table.insert(timed, { kind = "work", icon = jobIcon, start = sim.job.start,
                 text = Sims2Calendar.RoutineHours(sim.job) })
         end
         if Sims2Calendar.Busy(sim.school, day) and not Sims2Calendar.GrownUpBy(sim, day, today) then

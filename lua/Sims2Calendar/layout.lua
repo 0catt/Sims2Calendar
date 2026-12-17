@@ -148,12 +148,17 @@ function Sims2Calendar.RowIconVariants(sims)
     local variants = { { icon = "birthday", image = icons.birthday }, { icon = "work", image = icons.work, tip = "Work" } }
     local seen = { birthday = true }
     for index = 1, table.getn(sims or {}) do
-        local jobIcon = Sims2Calendar.JobIcon(sims[index].job)
-        if jobIcon and not seen[jobIcon] then
-            seen[jobIcon] = true
-            table.insert(variants, { icon = jobIcon,
-                tip = Sims2Calendar.Tooltip(Sims2Calendar.JobNames[sims[index].job.guid] or "Work", "Career"),
-                image = { image = jobIcon, width = Sims2Calendar.DayIconSize, height = Sims2Calendar.DayIconSize } })
+        local job = sims[index].job
+        if job and not seen[Sims2Calendar.JobIconKey(job)] then
+            local key = Sims2Calendar.JobIconKey(job)
+            local image = icons.work
+            local jobIcon = Sims2Calendar.JobIcon(job)
+            if jobIcon then
+                image = { image = jobIcon, width = Sims2Calendar.DayIconSize, height = Sims2Calendar.DayIconSize }
+            end
+            seen[key] = true
+            table.insert(variants, { icon = key, image = image,
+                tip = Sims2Calendar.Tooltip(Sims2Calendar.JobName(job), "Career") })
         end
     end
     table.insert(variants, { icon = "privateSchool", image = icons.privateSchool, tip = "Private School" })

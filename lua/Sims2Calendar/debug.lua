@@ -79,6 +79,43 @@ function Sims2Calendar.ReportHousehold(add)
     end
 end
 
+function Sims2Calendar.DaysText(days)
+    local names = {}
+    for weekday = 0, 6 do
+        if Sims2Calendar.FlagSet(days, weekday + 1) then
+            table.insert(names, string.sub(Sims2Calendar.WeekdayNames[weekday], 1, 3))
+        end
+    end
+    return table.concat(names, " ")
+end
+
+function Sims2Calendar.RoutineText(routine)
+    return Sims2Calendar.HourText(routine.start, 0) .. " for " .. tostring(routine.hours) .. " h, " ..
+        Sims2Calendar.DaysText(routine.days)
+end
+
+function Sims2Calendar.ReportJobs(add)
+    local sims = Sims2Calendar.HouseholdSims(Sims2Calendar.GetToday())
+    for index = 1, table.getn(sims) do
+        local sim = sims[index]
+        Sims2Calendar.ReadRoutine(sim)
+        local level = Sims2Calendar.PersonField(sim.nid, "Job Promotion Level")
+        local text
+        if sim.job then
+            text = Sims2Calendar.JobName(sim.job) .. " (" .. string.format("%04X%04X", math.floor(sim.job.guid / 65536), math.mod(sim.job.guid, 65536)) .. "), level " ..
+                tostring(level) .. ", " .. Sims2Calendar.RoutineText(sim.job)
+        elseif type(level) == "number" and level > 0 then
+            text = "job level " .. level .. " but no work hours found"
+        else
+            text = "no job"
+        end
+        if sim.school then
+            text = text .. "; school " .. Sims2Calendar.RoutineText(sim.school)
+        end
+        add(tostring(sim.name) .. ": " .. text)
+    end
+end
+
 function Sims2Calendar.ReportEvents(add)
     local events = Sims2Calendar.LoadEvents(Sims2Calendar.GetToday())
     for index = 1, table.getn(events) do
@@ -129,6 +166,7 @@ function Sims2Calendar.Report()
     Sims2Calendar.ReportSection(lines, "Date", Sims2Calendar.ReportDate)
     Sims2Calendar.ReportSection(lines, "Settings", Sims2Calendar.ReportSettings)
     Sims2Calendar.ReportSection(lines, "Household", Sims2Calendar.ReportHousehold)
+    Sims2Calendar.ReportSection(lines, "Jobs and school", Sims2Calendar.ReportJobs)
     Sims2Calendar.ReportSection(lines, "Events", Sims2Calendar.ReportEvents)
     Sims2Calendar.ReportSection(lines, "Vacations", Sims2Calendar.ReportVacations)
     Sims2Calendar.ReportSection(lines, "Controller", Sims2Calendar.ReportController)
