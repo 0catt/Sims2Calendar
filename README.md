@@ -1,10 +1,13 @@
 ![Example](demo.png)
 
+## Update
+Please update the Sims2UIFramework to the latest version.
+
 ## Requirements
 
 - The Sims 2 Legacy Collection / Ultimate Collection
 - [TS2 Extender](https://github.com/LazyDuchess/TS2-Extender)
-- [Sims2UIFramework](https://github.com/0catt/Sims2UIFramework) 0.4.6 or newer
+- [Sims2UIFramework](https://github.com/0catt/Sims2UIFramework) 0.4.8 or newer
 
 Sims2RPC and `TS2Hook.dll` are not supported.
 
