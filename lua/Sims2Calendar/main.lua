@@ -41,7 +41,7 @@ function Sims2Calendar.KeyHeld(code)
 end
 
 function Sims2Calendar.CheckHotkey()
-    if not KBM_GetKey then
+    if not KBM_GetKey or not Sims2Calendar.SimulatorReady() then
         return
     end
     local ok, keyDown, held = pcall(Sims2Calendar.KeyHeld, Sims2Calendar.CalendarKey)
@@ -126,9 +126,10 @@ if not Sims2Calendar.scheduleCallbacks then
         end, 0)
     end
     AddGameCallback(Delegates.OnFrameUpdate, function()
-        if not Sims2Calendar.FrameworkReady() then
+        if not Sims2Calendar.SimulatorReady() or not Sims2Calendar.FrameworkReady() then
             return
         end
+
         pcall(Sims2Calendar.UpdateBarButton)
         local ok, problem = pcall(Sims2Calendar.FinishLotLoad)
         if not ok then
