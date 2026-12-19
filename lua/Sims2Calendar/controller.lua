@@ -384,7 +384,7 @@ function Sims2Calendar.StartWatching()
         if not Sims2Calendar.guestPick and not Sims2Calendar.partyStart and not Sims2Calendar.vacationBook then
             return
         end
-        if not Sims2Calendar.InLot() then
+        if not Sims2Calendar.InLot() or not Sims2Calendar.SimulatorReady() then
             return
         end
         local ok, problem = pcall(function()

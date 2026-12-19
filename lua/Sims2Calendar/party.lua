@@ -155,6 +155,9 @@ end
 function Sims2Calendar.FinishPending(today, message)
     local pending = Sims2Calendar.pending
     Sims2Calendar.pending = nil
+    if Sims2Calendar.scheduleController then
+        pcall(SetObjectAttribute, Sims2Calendar.scheduleController, Sims2Calendar.Attr.Stage, 0)
+    end
     if not pending then
         return
     end
@@ -514,7 +517,7 @@ function Sims2Calendar.CheckStarted()
     local today = Sims2Calendar.GetToday()
     local now = Sims2Calendar.Minutes(today)
     if pending.pushed and GetObjectAttribute(controller, Sims2Calendar.Attr.Stage) ~= Sims2Calendar.StageStarting and
-        Sims2Calendar.OngoingParty() ~= nil then
+        (Sims2Calendar.OngoingParty() ~= nil or Sims2Calendar.NewYearRunning()) then
         Sims2Calendar.Log("the " .. Sims2Calendar.EventName(pending.event) .. " started")
         local event = pending.event
         Sims2Calendar.FinishPending(today, nil)

@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.2"
+Sims2Calendar.Version = "1.0.3"
 
 
 function Sims2Calendar.FrameworkReady()
@@ -95,7 +95,24 @@ function Sims2Calendar.Notify(message) -- to fire game notifications
     end
 end
 
+function Sims2Calendar.SimulatorReady()
+    if not Sims2UI or not Sims2UI.SimulatorReady then
+        return true
+    end
+    return Sims2UI.SimulatorReady()
+end
+
+
 Sims2Calendar.lastProblems = {}
+
+--- safety net for calling GetSimulatorGlobal, any global that is needed has to go through here.
+function Sims2Calendar.Global(name)
+    if Sims2UI and not Sims2Calendar.SimulatorReady() then
+        return nil
+    end
+    return GetSimulatorGlobal(SimulatorGlobal[name])
+end
+
 
 function Sims2Calendar.LogProblem(check, problem)
     local message = check .. " failed: " .. tostring(problem)
@@ -136,10 +153,6 @@ function Sims2Calendar.Wrap(value, modulus)
         result = result + modulus
     end
     return result
-end
-
-function Sims2Calendar.Global(name)
-    return GetSimulatorGlobal(SimulatorGlobal[name])
 end
 
 function Sims2Calendar.CallMethod(object, name)
