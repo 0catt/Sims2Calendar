@@ -220,6 +220,45 @@ function Sims2Calendar.AddVacationPanel(view, today, events, vacations, day)
     return vacation ~= nil
 end
 
+function Sims2Calendar.ShowWeather(view, day, row, column)
+    local current = nil
+    if day.offset == 0 then
+        current = Sims2Calendar.CurrentWeather()
+    end
+    for _, kind in pairs(Sims2Calendar.WeatherKinds) do
+        view:Show(Sims2Calendar.CellName("weather" .. kind, row, column), kind == current)
+        view:Show(Sims2Calendar.CellName("weatherTip" .. kind, row, column), kind == current)
+    end
+end
+
+function Sims2Calendar.ShowHeaderWeather(view, day)
+    local weather = nil
+    if day.offset == 0 then
+        weather = Sims2Calendar.ReadWeather()
+    end
+    local icon = Sims2Calendar.WeatherIcon(weather)
+    for name in pairs(Sims2Calendar.WeatherHeaderImages) do
+        view:Show("headerWeather_" .. name, name == icon)
+    end
+    view:Text("headerWeatherText", weather and Sims2Calendar.WeatherNames[weather.kind] or "")
+    return weather ~= nil
+end
+
+function Sims2Calendar.ShowTemperature(view, day)
+    local current = nil
+    if day.offset == 0 then
+        local temperature = Sims2Calendar.CurrentTemperature()
+        if temperature then
+            current = Sims2Calendar.TemperatureMapping(temperature)
+        end
+    end
+    local ranges = Sims2Calendar.TemperatureRanges
+    for index = 1, table.getn(ranges) do
+        view:Show("headerTemperature_" .. index, ranges[index] == current)
+        view:Show("headerTemperatureTip_" .. index, ranges[index] == current)
+    end
+end
+
 function Sims2Calendar.ShowDayIcons(view, rows, row, column, vacation)
     local variants = Sims2Calendar.dayIconVariants or {}
     local slots = Sims2Calendar.dayIconSlots or 0
@@ -420,6 +459,7 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
             for index = 0, Sims2Calendar.SeasonCount - 1 do
                 view:Show(Sims2Calendar.CellName("seasonIcon" .. index, row, column), day.season == index)
             end
+            Sims2Calendar.ShowWeather(view, day, row, column)
             local isSelected = row == selected.row and column == selected.column
             view:Show(Sims2Calendar.CellName("card", row, column), true)
             for ring = 0, Sims2Calendar.TodayRings - 1 do
@@ -442,13 +482,23 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
     end
 
     local selectedDay = Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, selected.row, selected.column))
-    view:Text("weekday", Sims2Calendar.DayTitle(selectedDay))
-    view:Text("season", Sims2Calendar.SeasonNames[selectedDay.season] .. ", day " .. (selectedDay.position + 1) ..
-        " of " .. selectedDay.length)
+    local weekdayText = Sims2Calendar.DayTitle(selectedDay)
+    local seasonText = Sims2Calendar.SeasonNames[selectedDay.season] .. ", day " .. (selectedDay.position + 1) ..
+        " of " .. selectedDay.length
+    view:Text("weekday", weekdayText)
+    view:Text("season", seasonText)
+    view:Text("weekdayCentered", weekdayText)
+    view:Text("seasonCentered", seasonText)
     for index = 0, Sims2Calendar.SeasonCount - 1 do
         view:Show("headerSeason_" .. index, selectedDay.season == index)
         view:Show("headerSeasonTip_" .. index, selectedDay.season == index)
     end
+    local hasWeather = Sims2Calendar.ShowHeaderWeather(view, selectedDay)
+    view:Show("weekday", hasWeather)
+    view:Show("season", hasWeather)
+    view:Show("weekdayCentered", not hasWeather)
+    view:Show("seasonCentered", not hasWeather)
+    Sims2Calendar.ShowTemperature(view, selectedDay)
     local hasEvent = Sims2Calendar.AddPanel(view, today, events, vacations, selectedDay)
     local hasVacation = Sims2Calendar.AddVacationPanel(view, today, events, vacations, selectedDay)
     Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent, hasVacation)
@@ -657,6 +707,11 @@ function Sims2Calendar.OpenCalendar(selected)
     end
     local function UpdateLive(window)
         if RefreshIfHourChanged(window) then
+            if state.today.dayNumber ~= state.builtDay then
+                Sims2Calendar.liveCalendar = nil
+                Sims2UI.Close(window)
+                Sims2Calendar.OpenCalendar(state.selected)
+            end
             return
         end
         local party = TodayParty(true)
@@ -674,6 +729,7 @@ function Sims2Calendar.OpenCalendar(selected)
     if not hasToday then
         today = nil
     end
+    state.builtDay = today and today.dayNumber
     local found, sims = pcall(Sims2Calendar.ScheduleSims, today)
     local ok, problem = Sims2UI.Open(Sims2Calendar.BuildCalendarLayout(found and sims or {}, today), {
         OnOpen = function(window)

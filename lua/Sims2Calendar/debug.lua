@@ -55,6 +55,7 @@ function Sims2Calendar.ReportVersions(add)
     add("calendar " .. tostring(Sims2Calendar.Version))
     add("framework " .. tostring(Sims2UI and Sims2UI.Version and Sims2UI.Version()))
     add("file that did not load: " .. tostring(Sims2Calendar.MissingFile() or "none"))
+    add("is simulation ready " .. tostring(Sims2Calendar.SimulatorReady() or 0))
 end
 
 function Sims2Calendar.ReportDate(add)
@@ -116,6 +117,76 @@ function Sims2Calendar.ReportJobs(add)
     end
 end
 
+Sims2Calendar.WeatherTypes = { [0] = "none", [1] = "snow", [2] = "rain", [3] = "hail" }
+Sims2Calendar.WeatherIntensities = { [0] = "none", [1] = "light", [2] = "heavy", [3] = "torrential" }
+Sims2Calendar.WeatherAttributeNames = {
+    [0] = "Last Day Checked",
+    [1] = "Idle Time - Current",
+    [2] = "Weather - Current",
+    [3] = "Weather - Next",
+    [4] = "Weather - Num Continuous",
+    [5] = "Temp - Daily Base",
+    [6] = "Temp - Actual",
+    [7] = "Firestorm?",
+    [8] = "Intensity - Current",
+    [9] = "Intensity - Next",
+    [10] = "WCD - Forced Weather",
+    [11] = "Idle Time - Next",
+    [12] = "Pond Frozen State Pending",
+    [13] = "Lightning Storm?",
+    [14] = "WCD - Current Forced Weather",
+    [15] = "Minutes in Current Lightning Storm Mode",
+    [16] = "Restart Controller?",
+}
+
+function Sims2Calendar.WeatherText(values, typeAttr, intensityAttr, minutesAttr)
+    local kind = values[typeAttr]
+    local intensity = values[intensityAttr]
+    return tostring(Sims2Calendar.WeatherTypes[kind] or kind) .. ", " ..
+        tostring(Sims2Calendar.WeatherIntensities[intensity] or intensity) .. ", " .. tostring(values[minutesAttr]) ..
+        " minutes"
+end
+
+function Sims2Calendar.ReportWeather(add)
+    local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
+    add("weather controller object: " .. tostring(controller))
+    if controller then
+        local count = Sims2Calendar.Try(function()
+            return GetObjectDefinitionField(Sims2Calendar.ClimateGuid, ObjDef["num attributes"])
+        end)
+        if type(count) ~= "number" or count <= 0 or count > 64 then
+            count = 12
+        end
+        add("attribute count: " .. count)
+        local values = {}
+        for attr = 0, count - 1 do
+            local ok, value = pcall(GetObjectAttribute, controller, attr)
+            if not ok or type(value) ~= "number" then
+                break
+            end
+            values[attr] = value
+            add(attr .. " " .. (Sims2Calendar.WeatherAttributeNames[attr] or "(no name)") .. ": " .. value)
+        end
+        add("now: " .. Sims2Calendar.WeatherText(values, 2, 8, 1))
+        add("next: " .. Sims2Calendar.WeatherText(values, 3, 9, 11))
+    end
+    local lot = Sims2Calendar.Global("Current House")
+    if not lot or lot == 0 then
+        add("no lot, no weather info")
+        return
+    end
+    local weather = WeatherInfo.new(lot)
+    local names = { "getSeason", "getSeasonQuadrant", "getSeasonDaysStandard", "getSeasonDaysAdditional",
+        "getTemperature", "getSkyClarity", "getPrecipitationType", "getPrecipitationIntensity",
+        "getAccumulationType", "getAccumulationLevel", "getPondFrozenState" }
+    local parts = {}
+    for index = 1, table.getn(names) do
+        local ok, value = pcall(weather[names[index]], weather)
+        table.insert(parts, string.sub(names[index], 4) .. "=" .. (ok and tostring(value) or "error"))
+    end
+    add(table.concat(parts, " "))
+end
+
 function Sims2Calendar.ReportEvents(add)
     local events = Sims2Calendar.LoadEvents(Sims2Calendar.GetToday())
     for index = 1, table.getn(events) do
@@ -167,6 +238,7 @@ function Sims2Calendar.Report()
     Sims2Calendar.ReportSection(lines, "Settings", Sims2Calendar.ReportSettings)
     Sims2Calendar.ReportSection(lines, "Household", Sims2Calendar.ReportHousehold)
     Sims2Calendar.ReportSection(lines, "Jobs and school", Sims2Calendar.ReportJobs)
+    Sims2Calendar.ReportSection(lines, "Weather", Sims2Calendar.ReportWeather)
     Sims2Calendar.ReportSection(lines, "Events", Sims2Calendar.ReportEvents)
     Sims2Calendar.ReportSection(lines, "Vacations", Sims2Calendar.ReportVacations)
     Sims2Calendar.ReportSection(lines, "Controller", Sims2Calendar.ReportController)

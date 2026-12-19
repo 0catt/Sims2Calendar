@@ -23,6 +23,7 @@ function Sims2Calendar.MissingFile()
         { "addevent.lua", Sims2Calendar.AddEventFlow },
         { "seasonscript.lua", Sims2Calendar.AlignSeasonsNow },
         { "vacation.lua", Sims2Calendar.LoadVacations },
+        { "weather.lua", Sims2Calendar.WeatherImage },
     }
     for index = 1, table.getn(needed) do
         if not needed[index][2] then

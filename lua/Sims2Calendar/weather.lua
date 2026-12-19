@@ -1,0 +1,157 @@
+Sims2Calendar = Sims2Calendar or {}
+
+Sims2Calendar.WeatherKinds = {
+    None = 0,
+    Snow = 1,
+    Rain = 2,
+    Hail = 3,
+}
+
+Sims2Calendar.WeatherImages = {
+    [Sims2Calendar.WeatherKinds.None] = "{7faa9089,00000001}",
+    [Sims2Calendar.WeatherKinds.Snow] = "{7fa3211c,00000001}",
+    [Sims2Calendar.WeatherKinds.Rain] = "{7f609690,00000004}",
+    [Sims2Calendar.WeatherKinds.Hail] = "{7f609690,00000003}",
+}
+
+Sims2Calendar.WeatherNames = {
+    [Sims2Calendar.WeatherKinds.None] = "Clear Skies",
+    [Sims2Calendar.WeatherKinds.Snow] = "Snowing",
+    [Sims2Calendar.WeatherKinds.Rain] = "Raining",
+    [Sims2Calendar.WeatherKinds.Hail] = "Hail",
+}
+
+Sims2Calendar.WeatherHeaderImages = {
+    sunny = "Sims2Calendar/assets/weather/sunny.png",
+    sunnyCloud = "Sims2Calendar/assets/weather/sunny-cloud.png",
+    rain = "Sims2Calendar/assets/weather/cloud-rain.png",
+    rainThunder = "Sims2Calendar/assets/weather/cloud-rain-thunder.png",
+    thunder = "Sims2Calendar/assets/weather/cloud-thunder.png",
+    snow = "Sims2Calendar/assets/weather/cloud-snow.png",
+    hail = "Sims2Calendar/assets/weather-icon-3-hail.png",
+}
+Sims2Calendar.StormIntensity = 3
+
+Sims2Calendar.WeatherIconRules = {
+    { icon = "snow", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Snow end },
+    { icon = "rainThunder", when = function(weather)
+        return weather.kind == Sims2Calendar.WeatherKinds.Rain and (weather.lightning or weather.intense)
+    end },
+    { icon = "rain", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Rain end },
+    { icon = "thunder", when = function(weather) return weather.lightning end },
+    { icon = "hail", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Hail end },
+    { icon = "sunnyCloud", when = function(weather)
+        return weather.kind == Sims2Calendar.WeatherKinds.None and weather.cloudy
+    end },
+    { icon = "sunny", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.None end },
+}
+
+function Sims2Calendar.WeatherImage(kind)
+    return Sims2Calendar.WeatherImages[kind]
+end
+
+function Sims2Calendar.LotWeatherValue(method)
+    local lot = Sims2Calendar.Global("Current House")
+    if not lot or lot == 0 then
+        return nil
+    end
+    local ok, value = pcall(function()
+        local info = WeatherInfo.new(lot)
+        return info[method](info)
+    end)
+    if ok and type(value) == "number" then
+        return value
+    end
+    return nil
+end
+
+function Sims2Calendar.ControllerValue(controller, attribute)
+    local ok, value = pcall(GetObjectAttribute, controller, attribute)
+    if ok and type(value) == "number" then
+        return value
+    end
+    return nil
+end
+
+function Sims2Calendar.ReadWeather()
+    local kind = Sims2Calendar.CurrentWeather()
+    if kind == nil then
+        return nil
+    end
+    local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
+    local stormMode = controller and Sims2Calendar.ControllerValue(controller, 13)
+    local stormMinutes = controller and Sims2Calendar.ControllerValue(controller, 15)
+    local intensity = Sims2Calendar.LotWeatherValue("getPrecipitationIntensity")
+    local clarity = Sims2Calendar.LotWeatherValue("getSkyClarity")
+    return {
+        kind = kind,
+        lightning = (stormMode ~= nil and stormMode ~= 0) or (stormMinutes ~= nil and stormMinutes ~= 0),
+        intense = intensity ~= nil and intensity >= Sims2Calendar.StormIntensity,
+        cloudy = clarity ~= nil and clarity > 0,
+    }
+end
+
+function Sims2Calendar.WeatherIcon(weather)
+    if not weather then
+        return nil
+    end
+    local rules = Sims2Calendar.WeatherIconRules
+    for index = 1, table.getn(rules) do
+        if rules[index].when(weather) then
+            return rules[index].icon
+        end
+    end
+    return nil
+end
+
+function Sims2Calendar.CurrentWeather()
+    local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
+    if not controller then
+        return nil
+    end
+    local okMachine, machine = pcall(GetObjectAttribute, controller, 10)
+    local okForced, forced = pcall(GetObjectAttribute, controller, 14)
+    if not okMachine or not okForced or type(machine) ~= "number" or type(forced) ~= "number" then
+        return nil
+    end
+    local kind = nil
+    if machine ~= -1 and forced ~= -1 then
+        kind = forced
+    else
+        local ok, current = pcall(GetObjectAttribute, controller, 2)
+        if ok and type(current) == "number" then
+            kind = current
+        end
+    end
+    return kind
+end
+
+function Sims2Calendar.CurrentTemperature()
+    local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
+    if not controller then
+        return nil
+    end
+    local ok, temperature = pcall(GetObjectAttribute, controller, 6)
+    if ok and type(temperature) == "number" then
+        return temperature
+    end
+    return nil
+end
+
+Sims2Calendar.TemperatureRanges = {
+    { below = -50, name = "Freezing", image = "{499db772,dafe0137}" },
+    { below = -25, name = "Cold", image = "{499db772,dafe0140}" },
+    { below = 25, name = "Comfortable", image = "{499db772,dafe0366}" },
+    { below = 50, name = "Hot", image = "{499db772,dafe0141}" },
+    { name = "Very Hot", image = "{499db772,dafe0142}" },
+}
+
+function Sims2Calendar.TemperatureMapping(temperature)
+    local ranges = Sims2Calendar.TemperatureRanges
+    for index = 1, table.getn(ranges) do
+        local range = ranges[index]
+        if not range.below or temperature < range.below then
+            return range
+        end
+    end
+end

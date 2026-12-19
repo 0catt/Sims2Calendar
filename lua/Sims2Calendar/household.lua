@@ -115,6 +115,17 @@ function Sims2Calendar.PartnerWith(nid, flag)
     return nil
 end
 
+function Sims2Calendar.NeighborName(nid, objectId)
+    local cached = Sims2Calendar.Try(function() return CachedNeighbor:new(nid) end) or
+        Sims2Calendar.Try(function() return CachedNeighbor.new(nid) end)
+    local name = cached and Sims2Calendar.Try(function() return cached:getName() end)
+    if type(name) == "string" and name ~= "" then
+        return name
+    end
+    local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
+    return Sims2Calendar.ShortName(fullName) or ("Sim " .. nid)
+end
+
 function Sims2Calendar.SimGuid(nid, objectId)
     objectId = objectId or Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end)
     local cached = Sims2Calendar.Try(function() return CachedNeighbor:new(nid) end) or
@@ -141,12 +152,11 @@ function Sims2Calendar.ReadSim(nid)
         end
     end
     local objectId = neighbor and Sims2Calendar.Try(function() return neighbor:GetObjectID() end)
-    local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
     return {
         nid = nid,
         guid = Sims2Calendar.SimGuid(nid, objectId),
         objectId = objectId,
-        name = Sims2Calendar.ShortName(fullName) or ("Sim " .. nid),
+        name = Sims2Calendar.NeighborName(nid, objectId),
         age = Sims2Calendar.PersonField(nid, "Person Age"),
         youngAdult = Sims2Calendar.PersonField(nid, "kEP1 - Young Adult( 0=no, 1=yes )") == 1,
         ageDaysLeft = Sims2Calendar.PersonField(nid, "Age Days Left"),
@@ -368,8 +378,7 @@ function Sims2Calendar.SimName(nid)
         return nil
     end
     local objectId = Sims2Calendar.Try(function() return Neighbor.new(nid):GetObjectID() end)
-    local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
-    return Sims2Calendar.ShortName(fullName) or ("Sim " .. nid)
+    return Sims2Calendar.NeighborName(nid, objectId)
 end
 
 function Sims2Calendar.SimNames(nids)
