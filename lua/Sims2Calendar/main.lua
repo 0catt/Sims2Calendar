@@ -72,12 +72,14 @@ function Sims2Calendar.CheckHotkey()
     Sims2Calendar.OpenFromGame()
 end
 
-if not Sims2Calendar.hotkeyCallback then
-    Sims2Calendar.hotkeyCallback = true
-    AddGameCallback(Delegates.OnFrameUpdate, function()
+Sims2UITickQueue = Sims2UITickQueue or {}
+
+table.insert(Sims2UITickQueue, {
+    id = "sims2calendar.hotkey",
+    callback = function()
         pcall(Sims2Calendar.CheckHotkey)
-    end, 0)
-end
+    end,
+})
 
 function Sims2Calendar.FinishLotLoad()
     if not Sims2Calendar.lotLoading then
@@ -125,7 +127,11 @@ if not Sims2Calendar.scheduleCallbacks then
             Sims2Calendar.vacationBook = nil
         end, 0)
     end
-    AddGameCallback(Delegates.OnFrameUpdate, function()
+end
+
+table.insert(Sims2UITickQueue, {
+    id = "sims2calendar.schedule",
+    callback = function()
         if not Sims2Calendar.SimulatorReady() or not Sims2Calendar.FrameworkReady() then
             return
         end
@@ -162,8 +168,8 @@ if not Sims2Calendar.scheduleCallbacks then
             Sims2Calendar.liveCalendar = nil
             Sims2Calendar.LogProblem("calendar update", problem)
         end
-    end, 0)
-end
+    end,
+})
 
 Sims2Calendar.Icon = "Sims2Calendar/assets/calendar.png"
 Sims2Calendar.SettingsId = "sims2calendar"

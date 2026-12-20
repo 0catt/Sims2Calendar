@@ -2,7 +2,7 @@ Sims2Calendar = Sims2Calendar or {}
 
 Sims2Calendar.VacationPhoneGuid = tonumber("1318620C", 16)
 Sims2Calendar.HoneymoonPhoneGuid = tonumber("131EE48B", 16)
-Sims2Calendar.HoneymoonCheckFrames = 60
+Sims2Calendar.HoneymoonCheckSeconds = 1
 Sims2Calendar.VacationPhoneTravellers = 1 
 Sims2Calendar.WeekdayGlobal = 34 -- Aka "Current weekday"
 Sims2Calendar.PhoneAttr = { scheduled = 0, dayOfWeek = 1, primarySim = 2, hood = 3, lot = 4,
@@ -315,11 +315,9 @@ function Sims2Calendar.WatchHoneymoon()
     if not Sims2Calendar.honeymoonWaiting then
         return
     end
-    Sims2Calendar.honeymoonFrames = (Sims2Calendar.honeymoonFrames or 0) + 1
-    if Sims2Calendar.honeymoonFrames < Sims2Calendar.HoneymoonCheckFrames then
+    if not Sims2Calendar.Due("honeymoon", Sims2Calendar.HoneymoonCheckSeconds) then
         return
     end
-    Sims2Calendar.honeymoonFrames = 0
     if not Sims2Calendar.SameLot() then
         return
     end

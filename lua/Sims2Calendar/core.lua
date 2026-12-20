@@ -10,6 +10,9 @@ function Sims2Calendar.MissingFile()
     if not Sims2Calendar.FrameworkReady() then
         return "Sims2UIFramework"
     end
+    if not Sims2UI.OnTick then
+        return "Sims2UIFramework 0.4.9 or newer"
+    end
     local needed = {
         { "settings.lua", Sims2Calendar.Setting },
         { "date.lua", Sims2Calendar.GetToday },
@@ -58,6 +61,21 @@ function Sims2Calendar.AppendLog(path, message)
         return true
     end)
     return ok and written
+end
+
+Sims2Calendar.lastRun = Sims2Calendar.lastRun or {}
+
+function Sims2Calendar.Due(name, seconds)
+    if not os or not os.clock then
+        return true
+    end
+    local now = os.clock()
+    local last = Sims2Calendar.lastRun[name]
+    if last and now - last < seconds then
+        return false
+    end
+    Sims2Calendar.lastRun[name] = now
+    return true
 end
 
 function Sims2Calendar.LogTime()

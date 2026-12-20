@@ -376,11 +376,7 @@ function Sims2Calendar.StartWatching()
     if Sims2Calendar.controllerCallback  then
         return
     end
-    local onFrameUpdate = 2
-    if Delegates and Delegates.OnFrameUpdate then
-        onFrameUpdate = Delegates.OnFrameUpdate
-    end
-    Sims2Calendar.controllerCallback = AddGameCallback(onFrameUpdate, function()
+    Sims2Calendar.controllerCallback = Sims2UI.OnTick("sims2calendar.controller", function()
         if not Sims2Calendar.guestPick and not Sims2Calendar.partyStart and not Sims2Calendar.vacationBook then
             return
         end
@@ -398,7 +394,7 @@ function Sims2Calendar.StartWatching()
             Sims2Calendar.vacationBook = nil
             Sims2Calendar.Notify("The calendar controller failed: " .. tostring(problem))
         end
-    end, 0)
+    end)
 end
 
 function Sims2Calendar.PickGuests(hostNid, eventType, household, done)

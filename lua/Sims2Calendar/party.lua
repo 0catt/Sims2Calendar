@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.ResultCheckFrames = 30
+Sims2Calendar.ResultCheckSeconds = 0.5
 Sims2Calendar.RetryMinutes = 10
 Sims2Calendar.GiveUpMinutes = 120
 Sims2Calendar.MaxWaitMinutes = 240
@@ -471,11 +471,9 @@ function Sims2Calendar.SameLot()
 end
 
 function Sims2Calendar.CheckStarted()
-    Sims2Calendar.scheduleFrames = (Sims2Calendar.scheduleFrames or 0) + 1
-    if Sims2Calendar.scheduleFrames < Sims2Calendar.ResultCheckFrames then
+    if not Sims2Calendar.Due("schedule", Sims2Calendar.ResultCheckSeconds) then
         return
     end
-    Sims2Calendar.scheduleFrames = 0
     local controller = Sims2Calendar.scheduleController
     if not controller or Sims2Calendar.partyStart or Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
         return
@@ -540,7 +538,7 @@ function Sims2Calendar.CheckStarted()
     end
 end
 
-Sims2Calendar.LiveUpdateFrames = 60
+Sims2Calendar.LiveUpdateSeconds = 1
 
 function Sims2Calendar.PartyTimeUp()
     if Sims2Calendar.Global("Paused") ~= 0 then
@@ -555,11 +553,9 @@ function Sims2Calendar.TickCalendar()
     if not live then
         return
     end
-    Sims2Calendar.liveFrames = (Sims2Calendar.liveFrames or 0) + 1
-    if Sims2Calendar.liveFrames < Sims2Calendar.LiveUpdateFrames then
+    if not Sims2Calendar.Due("live", Sims2Calendar.LiveUpdateSeconds) then
         return
     end
-    Sims2Calendar.liveFrames = 0
     if not Sims2Calendar.InLot() then
         return
     end
