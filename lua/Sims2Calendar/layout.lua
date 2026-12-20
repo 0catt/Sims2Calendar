@@ -20,6 +20,11 @@ Sims2Calendar.Grid = {
 }
 
 Sims2Calendar.TodayRings = 2
+Sims2Calendar.CardStripHeight = 29
+Sims2Calendar.WeatherIconSize = 25
+Sims2Calendar.StripIconSize = 25
+Sims2Calendar.StripIconInset = 4
+Sims2Calendar.StripIconStep = 27
 Sims2Calendar.DayIconSize = 36
 Sims2Calendar.DayIconStep = 44
 Sims2Calendar.DayIconInset = 4
@@ -55,10 +60,18 @@ Sims2Calendar.Images = {
     },
     headerSeasonIcons = {
         [0] = "{499db772,dafe0103}",
-        [1] = "Sims2Calendar/assets/season_summer_stroke.png",
+        [1] = "{499db772,ca1e5027}",
         [2] = "{499db772,dafe0102}",
         [3] = "{499db772,dafe0104}",
     },
+    eventSmallIcons = {
+        graduation = "{499db772,ca1e5028}",
+        birthday = "{499db772,ca1e5029}",
+        anniversary = "{499db772,ca1e5030}",
+        wedding = "{499db772,ca1e5031}",
+    },
+    eventSmallIcon = "{499db772,ca1e5032}",
+    vacationSmallIcon = "{499db772,ca1e5033}",
     seasonIcons = {
         "Sims2Calendar/assets/flower_spring_30_faded.png",
         "Sims2Calendar/assets/sun_summer_40_faded.png",
@@ -68,10 +81,10 @@ Sims2Calendar.Images = {
 }
 
 Sims2Calendar.SeasonImages = {
-    [0] = { card = "Sims2Calendar/assets/card_spring_60.png" },
-    [1] = { card = "Sims2Calendar/assets/card_summer_60.png" },
-    [2] = { card = "Sims2Calendar/assets/card_fall_60.png" },
-    [3] = { card = "Sims2Calendar/assets/card_winter_60.png" },
+    [0] = { card = "Sims2Calendar/assets/card_spring_60.png", strip = "Sims2Calendar/assets/icon_cards/sub_card_spring.png" },
+    [1] = { card = "Sims2Calendar/assets/card_summer_60.png", strip = "Sims2Calendar/assets/icon_cards/sub_card_summer.png" },
+    [2] = { card = "Sims2Calendar/assets/card_fall_60.png", strip = "Sims2Calendar/assets/icon_cards/sub_card_fall.png" },
+    [3] = { card = "Sims2Calendar/assets/card_winter_60.png", strip = "Sims2Calendar/assets/icon_cards/sub_card_winter.png" },
 }
 
 function Sims2Calendar.SeasonImage(season, part, fallback)
@@ -133,7 +146,6 @@ function Sims2Calendar.DayIconVariants()
     return {
         { icon = "work", image = icons.work, tip = "Work" },
         { icon = "birthday", image = icons.birthday },
-        { icon = "vacation", image = icons.vacation, tip = "Vacation" }
     }
 end
 
@@ -371,7 +383,7 @@ function Sims2Calendar.AddSidePanel(L, grid, season, children)
         table.insert(children, L.Tip({ id = "headerSeasonTip_" .. index, x = sideLeft + 8, y = 36, width = 40, height = 44,
             tip = Sims2Calendar.SeasonNames[index], visible = false }))
     end
-    local weatherSize = 25
+    local weatherSize = Sims2Calendar.WeatherIconSize
     local weatherLeft = sideLeft + math.floor(sideWidth / 2) - 42
     local weatherTop = 72
     for icon, image in pairs(Sims2Calendar.WeatherHeaderImages) do
@@ -460,20 +472,20 @@ function Sims2Calendar.DayTips(sims, today, day)
 end
 
 function Sims2Calendar.AddWeatherIcons(L, grid, row, column, left, top, children)
-    local size = Sims2Calendar.DayIconSize
-    local iconLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size
-    local iconTop = top + Sims2Calendar.DayIconInset
-    for _, kind in pairs(Sims2Calendar.WeatherKinds) do
-        table.insert(children, L.Image({ id = Sims2Calendar.CellName("weather" .. kind, row, column),
-            x = iconLeft, y = iconTop, width = size, height = size, image = Sims2Calendar.WeatherImage(kind),
+    local size = Sims2Calendar.WeatherIconSize
+    local iconLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size - 2
+    local iconTop = top + Sims2Calendar.DayIconInset - 1
+    for name, image in pairs(Sims2Calendar.WeatherHeaderImages) do
+        table.insert(children, L.Image({ id = Sims2Calendar.CellName("weather_" .. name, row, column),
+            x = iconLeft, y = iconTop, width = size, height = size, image = image,
             visible = false, edge = false }))
     end
 end
 
 function Sims2Calendar.AddWeatherTips(L, grid, row, column, left, top, children)
-    local size = Sims2Calendar.DayIconSize
-    local iconLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size
-    local iconTop = top + Sims2Calendar.DayIconInset
+    local size = Sims2Calendar.WeatherIconSize
+    local iconLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size - 2
+    local iconTop = top + Sims2Calendar.DayIconInset - 1
     for _, kind in pairs(Sims2Calendar.WeatherKinds) do
         table.insert(children, L.Tip({ id = Sims2Calendar.CellName("weatherTip" .. kind, row, column),
             x = iconLeft, y = iconTop, width = size, height = size,
@@ -481,17 +493,58 @@ function Sims2Calendar.AddWeatherTips(L, grid, row, column, left, top, children)
     end
 end
 
-function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
+function Sims2Calendar.EventSmallIcon(event)
+    local key = event and Sims2Calendar.TypeKey(event.type)
+    return Sims2Calendar.Images.eventSmallIcons[key or ""] or Sims2Calendar.Images.eventSmallIcon
+end
+
+function Sims2Calendar.AddStripIcons(L, row, column, left, top, children, event)
+    local size = Sims2Calendar.StripIconSize
+    local iconLeft = left + Sims2Calendar.StripIconInset
+    local iconTop = top + Sims2Calendar.DayIconInset - 1
+    table.insert(children, L.Image({ id = Sims2Calendar.CellName("eventSmall", row, column), x = iconLeft, y = iconTop,
+        width = size, height = size, image = Sims2Calendar.EventSmallIcon(event), visible = false, edge = false }))
+    for slot = 0, 1 do
+        table.insert(children, L.Image({ id = Sims2Calendar.CellName("vacationSmall" .. slot, row, column),
+            x = iconLeft + slot * Sims2Calendar.StripIconStep, y = iconTop, width = size, height = size,
+            image = Sims2Calendar.Images.vacationSmallIcon, visible = false, edge = false }))
+    end
+end
+
+function Sims2Calendar.AddStripTips(L, row, column, left, top, children, event)
+    local size = Sims2Calendar.StripIconSize
+    local iconLeft = left + Sims2Calendar.StripIconInset
+    local iconTop = top + Sims2Calendar.DayIconInset - 1
+    local eventTip = "Event"
+    if event then
+        eventTip = Sims2Calendar.Tooltip(Sims2Calendar.CardName(event.type), Sims2Calendar.HourText(event.hour, event.minute))
+    end
+    table.insert(children, L.Tip({ id = Sims2Calendar.CellName("eventSmallTip", row, column), x = iconLeft, y = iconTop,
+        width = size, height = size, tip = eventTip, visible = false }))
+    for slot = 0, 1 do
+        table.insert(children, L.Tip({ id = Sims2Calendar.CellName("vacationSmallTip" .. slot, row, column),
+            x = iconLeft + slot * Sims2Calendar.StripIconStep, y = iconTop, width = size, height = size,
+            tip = "Vacation", visible = false }))
+    end
+end
+
+function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims, events)
     local images = Sims2Calendar.Images
     local top = grid.rowTop + row * (grid.rowHeight + grid.rowGap)
     local left = grid.left + column * (grid.cellWidth + grid.cellGap)
     local day = today and Sims2Calendar.DayAt(today, Sims2Calendar.CellOffset(today, row, column))
+    local event = day and Sims2Calendar.EventOnDay(events or {}, today.family, day.dayNumber)
     local card = Sims2Calendar.SeasonImage(day and day.season, "card", images.card)
     if day and day.offset < 0 then
         card = images.cardPast
     end
     table.insert(children, L.Image({ id = Sims2Calendar.CellName("card", row, column), x = left, y = top,
         width = grid.cellWidth, height = grid.rowHeight, image = card }))
+    for season = 0, Sims2Calendar.SeasonCount - 1 do
+        table.insert(children, L.Image({ id = Sims2Calendar.CellName("strip" .. season, row, column),
+            x = left, y = top, width = grid.cellWidth, height = Sims2Calendar.CardStripHeight,
+            image = Sims2Calendar.SeasonImage(season, "strip"), visible = false }))
+    end
 
     local seasonLeft = left + grid.cellWidth - grid.seasonIconInset - grid.seasonIconSize - grid.seasonIconShift
     local seasonTop = top + grid.rowHeight - grid.seasonIconInset - grid.seasonIconSize
@@ -503,6 +556,7 @@ function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
     end
 
     Sims2Calendar.AddWeatherIcons(L, grid, row, column, left, top, children)
+    Sims2Calendar.AddStripIcons(L, row, column, left, top, children, event)
 
     local size = Sims2Calendar.DayIconSize
     local iconTop = top + grid.rowHeight - Sims2Calendar.DayIconInset - size
@@ -528,12 +582,14 @@ function Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
     table.insert(children, L.Image({ id = Sims2Calendar.CellName("selected", row, column), x = left - outset,
         y = top - outset, width = grid.cellWidth + outset * 2, height = grid.rowHeight + outset * 2,
         image = images.selected, visible = false }))
+    local labelTop = top + Sims2Calendar.CardStripHeight + 2
     table.insert(children, L.Text({ id = Sims2Calendar.CellName("label", row, column), x = left + 4,
-        y = top + 4, width = grid.cellWidth - 8,
-        height = grid.rowHeight - grid.iconHeight - grid.iconInset - 4 }))
+        y = labelTop, width = grid.cellWidth - 8,
+        height = top + grid.rowHeight - grid.iconHeight - grid.iconInset - labelTop }))
     table.insert(children, L.Button({ id = Sims2Calendar.CellName("day", row, column), x = left, y = top,
         width = grid.cellWidth, height = grid.rowHeight, text = "Select day", image = false }))
     Sims2Calendar.AddWeatherTips(L, grid, row, column, left, top, children)
+    Sims2Calendar.AddStripTips(L, row, column, left, top, children, event)
     local tips = day and Sims2Calendar.DayTips(sims, today, day) or {}
     for slot = 0, Sims2Calendar.dayIconSlots - 1 do
         local slotLeft = left + grid.cellWidth - Sims2Calendar.DayIconInset - size - slot * Sims2Calendar.DayIconStep
@@ -552,6 +608,7 @@ function Sims2Calendar.BuildCalendarLayout(sims, today)
     Sims2Calendar.dayIconVariants = Sims2Calendar.DayIconVariants()
     Sims2Calendar.dayIconSlots = Sims2Calendar.DayIconSlots(grid)
     Sims2Calendar.rowIconVariants = Sims2Calendar.RowIconVariants(sims)
+    local events = today and Sims2Calendar.Try(function() return Sims2Calendar.LoadEvents(today) end) or {}
 
     local children = {
         L.Text({ id = "title", x = 24, y = 18, width = grid.width - 48, height = 37, text = "Calendar",
@@ -563,7 +620,7 @@ function Sims2Calendar.BuildCalendarLayout(sims, today)
     Sims2Calendar.AddDayHeaders(L, grid, children)
     for row = 0, Sims2Calendar.WeeksShown - 1 do
         for column = 0, Sims2Calendar.WeekLength - 1 do
-            Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims)
+            Sims2Calendar.AddDayCell(L, grid, today, row, column, children, sims, events)
         end
     end
     return L.Window({ width = grid.width, height = grid.height, children = children,

@@ -21,6 +21,12 @@ Sims2Calendar.WeatherNames = {
     [Sims2Calendar.WeatherKinds.Hail] = "Hail",
 }
 
+Sims2Calendar.IntensityNames = {
+    [Sims2Calendar.WeatherKinds.Rain] = { [1] = "Light Rain", [2] = "Heavy Rain", [3] = "Torrential Rain" },
+    [Sims2Calendar.WeatherKinds.Snow] = { [1] = "Light Snow", [2] = "Heavy Snow" },
+    [Sims2Calendar.WeatherKinds.Hail] = { [1] = "Light Hail", [2] = "Heavy Hail" },
+}
+
 Sims2Calendar.WeatherHeaderImages = {
     sunny = "Sims2Calendar/assets/weather/sunny.png",
     sunnyCloud = "Sims2Calendar/assets/weather/sunny-cloud.png",
@@ -28,9 +34,12 @@ Sims2Calendar.WeatherHeaderImages = {
     rainThunder = "Sims2Calendar/assets/weather/cloud-rain-thunder.png",
     thunder = "Sims2Calendar/assets/weather/cloud-thunder.png",
     snow = "Sims2Calendar/assets/weather/cloud-snow.png",
-    hail = "Sims2Calendar/assets/weather-icon-3-hail.png",
+    hail = "Sims2Calendar/assets/weather/cloud-hail.png",
+    night = "Sims2Calendar/assets/weather/moon-stars.png",
 }
 Sims2Calendar.StormIntensity = 3
+Sims2Calendar.NightStartHour = 20
+Sims2Calendar.NightEndHour = 7
 
 Sims2Calendar.WeatherIconRules = {
     { icon = "snow", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Snow end },
@@ -38,11 +47,12 @@ Sims2Calendar.WeatherIconRules = {
         return weather.kind == Sims2Calendar.WeatherKinds.Rain and (weather.lightning or weather.intense)
     end },
     { icon = "rain", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Rain end },
-    { icon = "thunder", when = function(weather) return weather.lightning end },
     { icon = "hail", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Hail end },
+    { icon = "thunder", when = function(weather) return weather.lightning end },
     { icon = "sunnyCloud", when = function(weather)
         return weather.kind == Sims2Calendar.WeatherKinds.None and weather.cloudy
     end },
+    { icon = "night", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.None and weather.night end },
     { icon = "sunny", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.None end },
 }
 
@@ -83,12 +93,23 @@ function Sims2Calendar.ReadWeather()
     local stormMinutes = controller and Sims2Calendar.ControllerValue(controller, 15)
     local intensity = Sims2Calendar.LotWeatherValue("getPrecipitationIntensity")
     local clarity = Sims2Calendar.LotWeatherValue("getSkyClarity")
+    local hour = Sims2Calendar.Global("Hour")
     return {
         kind = kind,
         lightning = (stormMode ~= nil and stormMode ~= 0) or (stormMinutes ~= nil and stormMinutes ~= 0),
+        intensity = intensity,
         intense = intensity ~= nil and intensity >= Sims2Calendar.StormIntensity,
         cloudy = clarity ~= nil and clarity > 0,
+        night = hour ~= nil and (hour >= Sims2Calendar.NightStartHour or hour < Sims2Calendar.NightEndHour),
     }
+end
+
+function Sims2Calendar.WeatherName(weather)
+    local names = Sims2Calendar.IntensityNames[weather.kind]
+    if names and names[weather.intensity] then
+        return names[weather.intensity]
+    end
+    return Sims2Calendar.WeatherNames[weather.kind]
 end
 
 function Sims2Calendar.WeatherIcon(weather)

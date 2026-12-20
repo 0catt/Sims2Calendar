@@ -221,14 +221,18 @@ function Sims2Calendar.AddVacationPanel(view, today, events, vacations, day)
 end
 
 function Sims2Calendar.ShowWeather(view, day, row, column)
-    local current = nil
+    local weather = nil
     if day.offset == 0 then
-        current = Sims2Calendar.CurrentWeather()
+        weather = Sims2Calendar.ReadWeather()
+    end
+    local icon = Sims2Calendar.WeatherIcon(weather)
+    for name in pairs(Sims2Calendar.WeatherHeaderImages) do
+        view:Show(Sims2Calendar.CellName("weather_" .. name, row, column), name == icon)
     end
     for _, kind in pairs(Sims2Calendar.WeatherKinds) do
-        view:Show(Sims2Calendar.CellName("weather" .. kind, row, column), kind == current)
-        view:Show(Sims2Calendar.CellName("weatherTip" .. kind, row, column), kind == current)
+        view:Show(Sims2Calendar.CellName("weatherTip" .. kind, row, column), weather ~= nil and kind == weather.kind)
     end
+    return icon ~= nil
 end
 
 function Sims2Calendar.ShowHeaderWeather(view, day)
@@ -240,7 +244,7 @@ function Sims2Calendar.ShowHeaderWeather(view, day)
     for name in pairs(Sims2Calendar.WeatherHeaderImages) do
         view:Show("headerWeather_" .. name, name == icon)
     end
-    view:Text("headerWeatherText", weather and Sims2Calendar.WeatherNames[weather.kind] or "")
+    view:Text("headerWeatherText", weather and Sims2Calendar.WeatherName(weather) or "")
     return weather ~= nil
 end
 
@@ -259,7 +263,7 @@ function Sims2Calendar.ShowTemperature(view, day)
     end
 end
 
-function Sims2Calendar.ShowDayIcons(view, rows, row, column, vacation)
+function Sims2Calendar.ShowDayIcons(view, rows, row, column)
     local variants = Sims2Calendar.dayIconVariants or {}
     local slots = Sims2Calendar.dayIconSlots or 0
     local present = {}
@@ -267,9 +271,6 @@ function Sims2Calendar.ShowDayIcons(view, rows, row, column, vacation)
         for item = 1, table.getn(rows[entry].items) do
             present[Sims2Calendar.DayIconKind(rows[entry].items[item])] = true
         end
-    end
-    if vacation then
-        present.vacation = true
     end
     local order = {}
     for variant = 1, table.getn(variants) do
@@ -459,7 +460,7 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
             for index = 0, Sims2Calendar.SeasonCount - 1 do
                 view:Show(Sims2Calendar.CellName("seasonIcon" .. index, row, column), day.season == index)
             end
-            Sims2Calendar.ShowWeather(view, day, row, column)
+            local weatherShown = Sims2Calendar.ShowWeather(view, day, row, column)
             local isSelected = row == selected.row and column == selected.column
             view:Show(Sims2Calendar.CellName("card", row, column), true)
             for ring = 0, Sims2Calendar.TodayRings - 1 do
@@ -468,16 +469,27 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
             view:Show(Sims2Calendar.CellName("selected", row, column), isSelected)
 
             local vacation = Sims2Calendar.VacationOnDay(vacations, day.dayNumber)
-            Sims2Calendar.ShowDayIcons(view, Sims2Calendar.ScheduleOn(sims, day, today), row, column, vacation)
+            Sims2Calendar.ShowDayIcons(view, Sims2Calendar.ScheduleOn(sims, day, today), row, column)
 
             local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
             local label = ""
-            if event then
-                label = Sims2Calendar.EventLabel(event)
-            elseif party and day.offset == 0 then
+            if not event and party and day.offset == 0 then
                 label = "Event " .. Sims2Calendar.PartyPhase(party)
             end
             view:Text(Sims2Calendar.CellName("label", row, column), label)
+            local upcoming = day.offset >= 0
+            view:Show(Sims2Calendar.CellName("eventSmall", row, column), upcoming and event ~= nil)
+            view:Show(Sims2Calendar.CellName("eventSmallTip", row, column), upcoming and event ~= nil)
+            local vacationSlot = event and 1 or 0
+            for slot = 0, 1 do
+                local showVacation = upcoming and vacation ~= nil and slot == vacationSlot
+                view:Show(Sims2Calendar.CellName("vacationSmall" .. slot, row, column), showVacation)
+                view:Show(Sims2Calendar.CellName("vacationSmallTip" .. slot, row, column), showVacation)
+            end
+            local showStrip = upcoming and (weatherShown or event ~= nil or vacation ~= nil or label ~= "")
+            for index = 0, Sims2Calendar.SeasonCount - 1 do
+                view:Show(Sims2Calendar.CellName("strip" .. index, row, column), showStrip and day.season == index)
+            end
         end
     end
 
