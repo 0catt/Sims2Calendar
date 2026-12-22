@@ -121,7 +121,6 @@ if not Sims2Calendar.scheduleCallbacks then
             Sims2Calendar.seasonCheck = nil
             Sims2Calendar.ForgetLot()
             Sims2Calendar.guestPick = nil
-            Sims2Calendar.partyStart = nil
             Sims2Calendar.vacationBook = nil
         end, 0)
     end
@@ -161,6 +160,13 @@ if not Sims2Calendar.scheduleCallbacks then
         if not ok then
             Sims2Calendar.liveCalendar = nil
             Sims2Calendar.LogProblem("calendar update", problem)
+        end
+        if Sims2Calendar.WatchWeatherSegment then
+            ok, problem = pcall(Sims2Calendar.WatchWeatherSegment)
+            if not ok then
+                Sims2Calendar.segmentWatch = nil
+                Sims2Calendar.LogProblem("weather segment watch", problem)
+            end
         end
     end, 0)
 end

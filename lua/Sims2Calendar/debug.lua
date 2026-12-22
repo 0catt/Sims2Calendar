@@ -187,6 +187,61 @@ function Sims2Calendar.ReportWeather(add)
     add(table.concat(parts, " "))
 end
 
+function Sims2Calendar.ReportForecast(add)
+    local state = Sims2Calendar.ReadWeatherState()
+    if not state then
+        add("no climate controller")
+        return
+    end
+    add("start: weather " .. state.kind .. "/" .. state.intensity .. ", next " .. state.nextKind .. "/" ..
+        state.nextIntensity .. " for " .. state.nextMinutes .. " min, segment " .. state.segment .. " min (" ..
+        state.segmentLeft .. " left, " .. state.segmentSource .. "), count " ..
+        state.count .. ", machine " .. state.machine .. ", daily temperature " .. state.daily .. ", actual " .. state.actual)
+    local forecast = Sims2Calendar.WeatherSimPrediction(state)
+    if not forecast then
+        if state.machine ~= -1 then
+            add("weather machine is on, no forecast")
+        else
+            add("could not read the weather tuning, no forecast")
+        end
+        return
+    end
+    local function clock(minutes)
+        local inDay = math.mod(minutes, Sims2Calendar.SimDayMinutes)
+        return string.format("%02d:%02d", math.floor(inDay / 60), math.mod(inDay, 60))
+    end
+    local known = Sims2Calendar.KnownWeather(state)
+    for index = 1, table.getn(known) do
+        local part = known[index]
+        add("known: " .. Sims2Calendar.WeatherName(part) .. " on day +" ..
+            math.floor(part.from / Sims2Calendar.SimDayMinutes) .. " from " .. clock(part.from) .. " to " .. clock(part.to) ..
+            " (" .. state.segmentSource .. ")")
+    end
+    add(Sims2Calendar.SimRuns .. " runs")
+    local function percent(entry, kind)
+        return math.floor(entry[kind] * 100 / entry.runs + 0.5) .. "%"
+    end
+    for day = 0, Sims2Calendar.SimDays - 1 do
+        local entry = forecast[day]
+        local info = Sims2Calendar.DayAt(state.today, day)
+        add("day +" .. day .. " " .. Sims2Calendar.SeasonNames[info.season] .. " (average daily temperature " ..
+            entry.daily .. "): clear " .. percent(entry, 0) .. ", snow " .. percent(entry, 1) .. ", rain " ..
+            percent(entry, 2) .. ", hail " .. percent(entry, 3) .. " -> " .. Sims2Calendar.ForecastText(entry) ..
+            ", torrential on " .. entry.storms .. " of " .. entry[2] .. " rainy runs")
+        if day == 0 then
+            local hours = ""
+            for hour = 0, 23 do
+                hours = hours .. " " .. hour .. ":" .. entry.hours[hour]
+            end
+            local peak = "none"
+            if entry.peakHour then
+                peak = string.format("%02d:00", entry.peakHour) .. " (" .. entry.peakChance .. "%)"
+            end
+            add("  precipitation by hour (%):" .. hours .. ", most likely " .. peak)
+        end
+    end
+end
+
 function Sims2Calendar.ReportEvents(add)
     local events = Sims2Calendar.LoadEvents(Sims2Calendar.GetToday())
     for index = 1, table.getn(events) do
@@ -214,8 +269,8 @@ function Sims2Calendar.ReportVacations(add)
 end
 
 function Sims2Calendar.ReportController(add)
-    add("waiting for: guest list " .. tostring(Sims2Calendar.guestPick ~= nil) .. ", party start " ..
-        tostring(Sims2Calendar.partyStart ~= nil) .. ", vacation " .. tostring(Sims2Calendar.vacationBook ~= nil))
+    add("waiting for: guest list " .. tostring(Sims2Calendar.guestPick ~= nil) .. ", vacation " ..
+        tostring(Sims2Calendar.vacationBook ~= nil))
     local pending = Sims2Calendar.pending
     local armed = Sims2Calendar.armedEvent
     add("pending event: " .. (pending and Sims2Calendar.EventName(pending.event) or "none") ..
@@ -239,6 +294,7 @@ function Sims2Calendar.Report()
     Sims2Calendar.ReportSection(lines, "Household", Sims2Calendar.ReportHousehold)
     Sims2Calendar.ReportSection(lines, "Jobs and school", Sims2Calendar.ReportJobs)
     Sims2Calendar.ReportSection(lines, "Weather", Sims2Calendar.ReportWeather)
+    Sims2Calendar.ReportSection(lines, "Weather forecast", Sims2Calendar.ReportForecast)
     Sims2Calendar.ReportSection(lines, "Events", Sims2Calendar.ReportEvents)
     Sims2Calendar.ReportSection(lines, "Vacations", Sims2Calendar.ReportVacations)
     Sims2Calendar.ReportSection(lines, "Controller", Sims2Calendar.ReportController)
@@ -255,7 +311,6 @@ end
 
 function Sims2Calendar.ResetController()
     Sims2Calendar.guestPick = nil
-    Sims2Calendar.partyStart = nil
     Sims2Calendar.vacationBook = nil
     Sims2Calendar.pending = nil
     Sims2Calendar.armedEvent = nil
@@ -327,7 +382,7 @@ function Sims2Calendar.ClearNextVacation(family, refunded)
 end
 
 function Sims2Calendar.Clear()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook then
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
         Sims2Calendar.Notify("The calendar is busy. Try again in a moment, or use calendarreset first.")
         return
     end

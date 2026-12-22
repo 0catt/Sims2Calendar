@@ -50,6 +50,18 @@ function Sims2Calendar.NewView()
         table.insert(self.changes, { id = id, number = value })
     end
 
+    function view:Area(id, left, top, width, height)
+        table.insert(self.changes, { id = id, area = { left, top, width, height } })
+    end
+
+    function view:Height(id, height)
+        table.insert(self.changes, { id = id, height = height })
+    end
+
+    function view:Tip(id, text)
+        table.insert(self.changes, { id = id, tip = text })
+    end
+
     function view:Scroll(id, total, visible, value)
         table.insert(self.changes, { id = id, scroll = { total, visible, value } })
     end
@@ -57,7 +69,15 @@ function Sims2Calendar.NewView()
     function view:Apply(window)
         for index = 1, table.getn(self.changes) do
             local change = self.changes[index]
-            if change.number ~= nil then
+            if change.area ~= nil then
+                if Sims2UI.SetArea then
+                    Sims2UI.SetArea(window, change.id, change.area[1], change.area[2], change.area[3], change.area[4])
+                end
+            elseif change.height ~= nil then
+                Sims2UI.SetStackHeight(window, change.id, change.height)
+            elseif change.tip ~= nil then
+                Sims2UI.SetTip(window, change.id, change.tip)
+            elseif change.number ~= nil then
                 Sims2UI.SetNumber(window, change.id, change.number)
             elseif change.scroll ~= nil then
                 Sims2UI.SetupScroll(window, change.id, change.scroll[1], change.scroll[2], change.scroll[3])
@@ -185,6 +205,7 @@ function Sims2Calendar.AddPanel(view, today, events, vacations, day)
     view:Show("eventTitle", event ~= nil and not event.ongoing)
     view:Show("eventTitleWide", event ~= nil and event.ongoing == true)
     view:Show("eventHost", thumbnailGuid ~= nil)
+    view:Show("eventHostBack", thumbnailGuid ~= nil)
     view:Show("eventHostName", event ~= nil)
     view:Show("eventStart", event ~= nil)
     view:Show("eventInfo", event ~= nil and not event.ongoing)
@@ -221,45 +242,85 @@ function Sims2Calendar.AddVacationPanel(view, today, events, vacations, day)
 end
 
 function Sims2Calendar.ShowWeather(view, day, row, column)
-    local weather = nil
+    local weather, forecast = nil, nil
     if day.offset == 0 then
         weather = Sims2Calendar.ReadWeather()
+    elseif day.offset > 0 and Sims2Calendar.calendarForecast then
+        forecast = Sims2Calendar.calendarForecast[day.offset]
     end
-    local icon = Sims2Calendar.WeatherIcon(weather)
+    local icon = nil
+    if forecast then
+        icon = Sims2Calendar.WeatherIcon(Sims2Calendar.ForecastWeather(forecast))
+    else
+        icon = Sims2Calendar.WeatherIcon(weather)
+    end
     for name in pairs(Sims2Calendar.WeatherHeaderImages) do
         view:Show(Sims2Calendar.CellName("weather_" .. name, row, column), name == icon)
     end
     for _, kind in pairs(Sims2Calendar.WeatherKinds) do
         view:Show(Sims2Calendar.CellName("weatherTip" .. kind, row, column), weather ~= nil and kind == weather.kind)
     end
+    view:Show(Sims2Calendar.CellName("weatherForecastTip", row, column), forecast ~= nil)
     return icon ~= nil
 end
 
 function Sims2Calendar.ShowHeaderWeather(view, day)
     local weather = nil
+    local forecast = nil
     if day.offset == 0 then
         weather = Sims2Calendar.ReadWeather()
+    elseif day.offset > 0 and Sims2Calendar.calendarForecast then
+        forecast = Sims2Calendar.calendarForecast[day.offset]
     end
     local icon = Sims2Calendar.WeatherIcon(weather)
+    local text = weather and Sims2Calendar.WeatherName(weather) or ""
+    if forecast then
+        icon = Sims2Calendar.WeatherIcon(Sims2Calendar.ForecastWeather(forecast))
+        text = Sims2Calendar.ForecastText(forecast)
+    end
+    if weather then
+        local ok, state = pcall(Sims2Calendar.ReadWeatherState)
+        local untilMinute = ok and state and Sims2Calendar.CurrentWeatherUntil(state)
+        if untilMinute then
+            text = text .. " until " .. Sims2Calendar.ClockText(untilMinute)
+        end
+    end
+    local box = Sims2Calendar.headerWeatherBox
+    local iconLeft = box and box.iconLeft
+    if box then
+        local total = box.size + box.gap + string.len(text) * Sims2Calendar.HeaderCharWidth
+        iconLeft = math.max(math.min(box.center - math.floor(total / 2), box.right - total), box.left)
+    end
     for name in pairs(Sims2Calendar.WeatherHeaderImages) do
         view:Show("headerWeather_" .. name, name == icon)
+        if box then
+            view:Area("headerWeather_" .. name, iconLeft, box.top, box.size, box.size)
+        end
     end
-    view:Text("headerWeatherText", weather and Sims2Calendar.WeatherName(weather) or "")
-    return weather ~= nil
+    if box then
+        local textLeft = iconLeft + box.size + box.gap
+        view:Area("headerWeatherText", textLeft, box.top, box.right - textLeft, box.size)
+    end
+    view:Text("headerWeatherText", text)
+    return weather ~= nil or forecast ~= nil
 end
 
 function Sims2Calendar.ShowTemperature(view, day)
     local current = nil
+    local predicted = nil
     if day.offset == 0 then
         local temperature = Sims2Calendar.CurrentTemperature()
         if temperature then
-            current = Sims2Calendar.TemperatureMapping(temperature)
+            current = Sims2Calendar.TemperatureBand(temperature)
         end
+    elseif day.offset > 0 and Sims2Calendar.calendarForecast and Sims2Calendar.calendarForecast[day.offset] then
+        predicted = Sims2Calendar.calendarForecast[day.offset].temperatureBand
     end
     local ranges = Sims2Calendar.TemperatureRanges
     for index = 1, table.getn(ranges) do
-        view:Show("headerTemperature_" .. index, ranges[index] == current)
-        view:Show("headerTemperatureTip_" .. index, ranges[index] == current)
+        view:Show("headerTemperature_" .. index, index == current or index == predicted)
+        view:Show("headerTemperatureTip_" .. index, index == current)
+        view:Show("headerTemperatureForecastTip_" .. index, index == predicted)
     end
 end
 
@@ -286,22 +347,48 @@ function Sims2Calendar.ShowDayIcons(view, rows, row, column)
     end
 end
 
-function Sims2Calendar.ShowRowIcons(view, index, items)
+function Sims2Calendar.ShiftRowIcon(view, name, shift)
+    local area = Sims2Calendar.rowIconAreas[name]
+    if area then
+        view:Area(name, area[1], area[2] + shift, area[3], area[4])
+    end
+end
+
+function Sims2Calendar.ShowRowIcons(view, index, items, low)
     local variants = Sims2Calendar.rowIconVariants or {}
     local order = {}
+    local labels = {}
     for item = 1, table.getn(items) do
         for variant = 1, table.getn(variants) do
             if variants[variant].icon == items[item].icon then
                 table.insert(order, variant)
+                table.insert(labels, items[item].kind == "work" and "C" or "S")
             end
         end
     end
     local count = math.min(table.getn(order), Sims2Calendar.RowIconSlots)
+    local shift = 0
+    if low then
+        shift = math.floor(Sims2Calendar.SideExtraHeight / 2)
+    end
     for slot = 0, Sims2Calendar.RowIconSlots - 1 do
+        local prefix = ""
+        if low and labels[count - slot] then
+            prefix = "(" .. labels[count - slot] .. ") "
+        end
         for variant = 1, table.getn(variants) do
-            view:Show(Sims2Calendar.RowIconName(index, slot, variant), order[count - slot] == variant)
+            local name = Sims2Calendar.RowIconName(index, slot, variant)
+            local shown = order[count - slot] == variant
+            view:Show(name, shown)
+            if shown then
+                Sims2Calendar.ShiftRowIcon(view, name, shift)
+            end
             if variants[variant].tip then
-                view:Show(Sims2Calendar.RowIconName(index, slot, variant) .. "Tip", order[count - slot] == variant)
+                view:Show(name .. "Tip", shown)
+                if shown then
+                    view:Tip(name .. "Tip", prefix .. variants[variant].tip)
+                    Sims2Calendar.ShiftRowIcon(view, name .. "Tip", shift)
+                end
             end
         end
     end
@@ -319,11 +406,52 @@ function Sims2Calendar.SideLines(rows)
     local birthdays = Sims2Calendar.BirthdaysOnly(rows)
     if table.getn(birthdays) > 0 then
         table.insert(lines, { head = "birthday", title = "Birthdays" })
-        for index = 1, table.getn(birthdays) do
-            table.insert(lines, { entry = birthdays[index] })
+        if Sims2Calendar.CompactBirthdays() then
+            local slots = Sims2Calendar.faceSlots or 1
+            local faces = nil
+            for index = 1, table.getn(birthdays) do
+                if not faces or table.getn(faces) >= slots then
+                    faces = {}
+                    table.insert(lines, { faces = faces })
+                end
+                table.insert(faces, birthdays[index])
+            end
+        else
+            for index = 1, table.getn(birthdays) do
+                table.insert(lines, { entry = birthdays[index] })
+            end
         end
     end
     return lines
+end
+
+function Sims2Calendar.SideTexts(entry)
+    local school, work = {}, {}
+    for item = 1, table.getn(entry.items) do
+        if entry.items[item].kind == "work" then
+            table.insert(work, entry.items[item].text)
+        else
+            table.insert(school, entry.items[item].text)
+        end
+    end
+    if table.getn(school) > 0 and table.getn(work) > 0 then
+        return "(S) " .. table.concat(school, ", "), "(C) " .. table.concat(work, ", ")
+    end
+    local texts = {}
+    for item = 1, table.getn(entry.items) do
+        table.insert(texts, entry.items[item].text)
+    end
+    return table.concat(texts, ", "), nil
+end
+
+function Sims2Calendar.SideLineHeight(line)
+    if line.entry then
+        local first, second = Sims2Calendar.SideTexts(line.entry)
+        if second then
+            return Sims2Calendar.SideHeadHeight + Sims2Calendar.SideExtraHeight
+        end
+    end
+    return Sims2Calendar.SideHeadHeight
 end
 
 function Sims2Calendar.ShowSideLine(view, index, line)
@@ -335,13 +463,13 @@ function Sims2Calendar.ShowSideLine(view, index, line)
     view:Text("sideHeadTitle_" .. index, head and line.title or "")
     view:Show("sideHeadTitle_" .. index, head ~= nil)
     view:Show("sideHeadLine_" .. index, head ~= nil)
+    local second = nil
     if entry then
-        local texts = {}
-        for item = 1, table.getn(entry.items) do
-            table.insert(texts, entry.items[item].text)
-        end
+        local first
+        first, second = Sims2Calendar.SideTexts(entry)
         view:Text("scheduleName_" .. index, entry.sim.name)
-        view:Text("scheduleText_" .. index, table.concat(texts, ", "))
+        view:Text("scheduleText_" .. index, first)
+        view:Text("scheduleText2_" .. index, second or "")
         if entry.sim.guid then
             view:Thumbnail("scheduleSim_" .. index, entry.sim.guid)
         end
@@ -350,9 +478,31 @@ function Sims2Calendar.ShowSideLine(view, index, line)
         view:Text("scheduleText_" .. index, "")
     end
     view:Show("scheduleSim_" .. index, entry ~= nil and entry.sim.guid ~= nil)
+    view:Show("scheduleSimBack_" .. index, entry ~= nil and entry.sim.guid ~= nil)
+    local simShift = second and math.floor(Sims2Calendar.SideExtraHeight / 2) or 0
+    local simTop = Sims2Calendar.SideLineTop + simShift
+    view:Area("scheduleSimBack_" .. index, 6, simTop - 2, 38, 38)
+    view:Area("scheduleSim_" .. index, 8, simTop, 34, 34)
     view:Show("scheduleName_" .. index, entry ~= nil)
     view:Show("scheduleText_" .. index, entry ~= nil)
-    Sims2Calendar.ShowRowIcons(view, index, entry and line.icons and entry.items or {})
+    view:Show("scheduleText2_" .. index, second ~= nil)
+    view:Height("sideLine_" .. index, line and Sims2Calendar.SideLineHeight(line) or Sims2Calendar.SideHeadHeight)
+    Sims2Calendar.ShowRowIcons(view, index, entry and line.icons and entry.items or {}, second ~= nil)
+    local faces = line and line.faces
+    for slot = 1, Sims2Calendar.faceSlots or 0 do
+        local face = Sims2Calendar.FaceName(index, slot)
+        local sim = faces and faces[slot] and faces[slot].sim
+        local shown = sim ~= nil and sim.guid ~= nil
+        if shown then
+            view:Thumbnail(face, sim.guid)
+        end
+        view:Show(face, shown)
+        view:Show(face .. "Back", shown)
+        if shown then
+            view:Tip(face .. "Tip", Sims2Calendar.Tooltip(sim.name, Sims2Calendar.GrowsUpText(sim)))
+        end
+        view:Show(face .. "Tip", shown)
+    end
 end
 
 function Sims2Calendar.SideFit(entries, offset)
@@ -414,7 +564,7 @@ function Sims2Calendar.SidePanel(view, rows, hasEvent, hasVacation)
     local entries = {}
     local lines = Sims2Calendar.SideLines(rows)
     for index = 1, table.getn(lines) do
-        table.insert(entries, { line = lines[index], height = Sims2Calendar.SideHeadHeight })
+        table.insert(entries, { line = lines[index], height = Sims2Calendar.SideLineHeight(lines[index]) })
     end
     table.insert(entries, { plan = true, height = Sims2Calendar.PlanHeight })
 
@@ -583,6 +733,88 @@ function Sims2Calendar.PickGuestsFor(today, planned, selected)
     if not started then
         Sims2Calendar.Notify("Could not open the guest list: " .. tostring(problem))
         Sims2Calendar.OpenCalendar(selected)
+    end
+end
+
+function Sims2Calendar.CellFromWeatherTip(control)
+    if type(control) ~= "string" then
+        return nil
+    end
+    local _, _, row, column = string.find(control, "^weatherForecastTip_(%d+)_(%d+)$")
+    if not row then
+        _, _, row, column = string.find(control, "^weatherTip%d+_(%d+)_(%d+)$")
+    end
+    if not row then
+        return nil
+    end
+    return tonumber(row), tonumber(column)
+end
+
+function Sims2Calendar.OpenHourlyWeather(today, day)
+    local forecast = Sims2Calendar.calendarForecast
+    local entry = forecast and forecast[day.offset]
+    if not entry or day.offset < 0 then
+        return
+    end
+    local summary = Sims2Calendar.ForecastText(entry)
+    local summaryIcon = Sims2Calendar.WeatherIcon(Sims2Calendar.ForecastWeather(entry))
+    local firstHour = 0
+    local current = nil
+    local temperature = nil
+    if day.offset == 0 then
+        firstHour = today.hour
+        local degrees = Sims2Calendar.CurrentTemperature()
+        if degrees then
+            local band = Sims2Calendar.TemperatureBand(degrees)
+            temperature = { band = band, text = Sims2Calendar.TemperatureRanges[band].name }
+        end
+        summary, summaryIcon = nil, nil
+        local weather = Sims2Calendar.ReadWeather()
+        if weather then
+            local ok, state = pcall(Sims2Calendar.ReadWeatherState)
+            local untilMinute = ok and state and Sims2Calendar.CurrentWeatherUntil(state)
+            local untilText = "Now"
+            if untilMinute then
+                untilText = "Until " .. Sims2Calendar.ClockText(untilMinute)
+            end
+            current = { icon = Sims2Calendar.WeatherIcon(weather), lines = { Sims2Calendar.WeatherName(weather), "", untilText } }
+        end
+    end
+    local paused = Sims2Calendar.PauseGame()
+    local dayName = Sims2Calendar.DayTitle(day) .. ", " .. Sims2Calendar.SeasonNames[day.season] .. " day " .. (day.position + 1) .. " of " .. day.length
+    local layout, pageIds = Sims2Calendar.BuildHourlyLayout(dayName, summary, summaryIcon, entry, firstHour, current,
+        day.season, day.offset > 1, temperature)
+    local page = 1
+    local function ShowPage(window, newPage)
+        local pages = table.getn(pageIds)
+        if newPage < 1 or newPage > pages then
+            return
+        end
+        for index = 1, table.getn(pageIds[page]) do
+            Sims2UI.SetVisible(window, pageIds[page][index], false)
+        end
+        page = newPage
+        for index = 1, table.getn(pageIds[page]) do
+            Sims2UI.SetVisible(window, pageIds[page][index], true)
+        end
+        Sims2UI.SetVisible(window, "hourPrevious", page > 1)
+        Sims2UI.SetVisible(window, "hourPreviousOff", page == 1)
+        Sims2UI.SetVisible(window, "hourNext", page < pages)
+        Sims2UI.SetVisible(window, "hourNextOff", page == pages)
+    end
+    local ok, problem = Sims2UI.Open(layout, {
+        OnClick = function(window, control)
+            local name = Sims2UI.ControlName(control)
+            if name == "hourPrevious" then
+                ShowPage(window, page - 1)
+            elseif name == "hourNext" then
+                ShowPage(window, page + 1)
+            end
+        end,
+    })
+    Sims2Calendar.ResumeGame(paused)
+    if not ok then
+        Sims2Calendar.Notify("The Weather Forecast window could not open: " .. tostring(problem))
     end
 end
 
@@ -760,7 +992,11 @@ function Sims2Calendar.OpenCalendar(selected)
         end,
         OnClick = function(window, control)
             local row, column = Sims2Calendar.CellFromButton(control)
-            if row then
+            local weatherRow, weatherColumn = Sims2Calendar.CellFromWeatherTip(control)
+            if weatherRow then
+                Sims2Calendar.OpenHourlyWeather(state.today, Sims2Calendar.DayAt(state.today,
+                    Sims2Calendar.CellOffset(state.today, weatherRow, weatherColumn)))
+            elseif row then
                 state.selected = { row = row, column = column }
                 Refresh(window)
             elseif control == "plan" then

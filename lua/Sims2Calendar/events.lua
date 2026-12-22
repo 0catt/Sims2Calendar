@@ -230,9 +230,3 @@ function Sims2Calendar.CardName(eventType)
     local info = Sims2Calendar.TypeInfo(eventType)
     return info and (info.cardName or info.name) or "Party"
 end
-
-function Sims2Calendar.EventLabel(event)
-    local info = Sims2Calendar.TypeInfo(event.type) or {}
-    local name = info.shortName or Sims2Calendar.EventName(event)
-    return name .. "\n" .. Sims2Calendar.HourText(event.hour, event.minute)
-end

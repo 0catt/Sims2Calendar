@@ -28,18 +28,55 @@ Sims2Calendar.IntensityNames = {
 }
 
 Sims2Calendar.WeatherHeaderImages = {
-    sunny = "Sims2Calendar/assets/weather/sunny.png",
-    sunnyCloud = "Sims2Calendar/assets/weather/sunny-cloud.png",
-    rain = "Sims2Calendar/assets/weather/cloud-rain.png",
-    rainThunder = "Sims2Calendar/assets/weather/cloud-rain-thunder.png",
-    thunder = "Sims2Calendar/assets/weather/cloud-thunder.png",
-    snow = "Sims2Calendar/assets/weather/cloud-snow.png",
-    hail = "Sims2Calendar/assets/weather/cloud-hail.png",
-    night = "Sims2Calendar/assets/weather/moon-stars.png",
+    sunny = "{499db772,ca1e5054}",
+    sunnyCloud = "{499db772,ca1e5053}",
+    rain = "{499db772,ca1e504e}",
+    rainThunder = "{499db772,ca1e504d}",
+    thunder = "{499db772,ca1e5050}",
+    snow = "{499db772,ca1e504f}",
+    hail = "{499db772,ca1e504c}",
+    night = "{499db772,ca1e5052}",
 }
-Sims2Calendar.StormIntensity = 3
+Sims2Calendar.WeatherBigImages = {
+    sunny = "{499db772,ca1e5034}",
+    sunnyCloud = "{499db772,ca1e5040}",
+    rain = "{499db772,ca1e503e}",
+    rainThunder = "{499db772,ca1e5042}",
+    thunder = "{499db772,ca1e5041}",
+    snow = "{499db772,ca1e503f}",
+    hail = "{499db772,ca1e5036}",
+    night = "{499db772,ca1e5037}",
+}
+Sims2Calendar.StormIntensity = 2
+Sims2Calendar.HourLowChance = 10
+Sims2Calendar.WeatherCardImages = {
+    sunny = "{499db772,ca1e5043}",
+    sunnyCloud = "{499db772,ca1e5044}",
+    rain = "{499db772,ca1e5046}",
+    snow = "{499db772,ca1e5047}",
+    night = "{499db772,ca1e5048}",
+    hail = "{499db772,ca1e5049}",
+    rainThunder = "{499db772,ca1e504a}",
+    thunder = "{499db772,ca1e504b}",
+}
+Sims2Calendar.HourIcons = {
+    [Sims2Calendar.WeatherKinds.None] = "sunny",
+    [Sims2Calendar.WeatherKinds.Snow] = "snow",
+    [Sims2Calendar.WeatherKinds.Rain] = "rain",
+    [Sims2Calendar.WeatherKinds.Hail] = "hail",
+}
 Sims2Calendar.NightStartHour = 20
 Sims2Calendar.NightEndHour = 7
+
+function Sims2Calendar.MostlyNight(from, to)
+    local night = 0
+    for hour = from, to do
+        if hour >= Sims2Calendar.NightStartHour or hour < Sims2Calendar.NightEndHour then
+            night = night + 1
+        end
+    end
+    return night * 2 > to - from + 1
+end
 
 Sims2Calendar.WeatherIconRules = {
     { icon = "snow", when = function(weather) return weather.kind == Sims2Calendar.WeatherKinds.Snow end },
@@ -125,6 +162,26 @@ function Sims2Calendar.WeatherIcon(weather)
     return nil
 end
 
+function Sims2Calendar.ForecastWeather(entry)
+    return { kind = entry.kind, intensity = entry.intensity,
+        intense = entry.storm or entry.intensity >= Sims2Calendar.StormIntensity }
+end
+
+function Sims2Calendar.ForecastText(entry)
+    local text = Sims2Calendar.WeatherName(Sims2Calendar.ForecastWeather(entry))
+    if entry.kind == Sims2Calendar.WeatherKinds.None then
+        return text
+    end
+    if entry.knownFrom then
+        text = text .. " from " .. Sims2Calendar.ClockText(entry.knownFrom)
+    end
+    return text .. " (" .. entry.chance .. "%)"
+end
+
+function Sims2Calendar.ForecastTip(entry)
+    return Sims2Calendar.Tooltip("Weather Forecast", Sims2Calendar.ForecastText(entry))
+end
+
 function Sims2Calendar.CurrentWeather()
     local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
     if not controller then
@@ -167,12 +224,30 @@ Sims2Calendar.TemperatureRanges = {
     { name = "Very Hot", image = "{499db772,dafe0142}" },
 }
 
-function Sims2Calendar.TemperatureMapping(temperature)
+Sims2Calendar.DayBlockNames = { "Night", "Morning", "Afternoon", "Evening" }
+Sims2Calendar.ChanceNouns = {
+    [Sims2Calendar.WeatherKinds.Snow] = "snow",
+    [Sims2Calendar.WeatherKinds.Rain] = "rain",
+    [Sims2Calendar.WeatherKinds.Hail] = "hail",
+}
+
+function Sims2Calendar.TemperatureBand(temperature)
     local ranges = Sims2Calendar.TemperatureRanges
     for index = 1, table.getn(ranges) do
-        local range = ranges[index]
-        if not range.below or temperature < range.below then
-            return range
+        if not ranges[index].below or temperature < ranges[index].below then
+            return index
         end
     end
+    return table.getn(ranges)
+end
+
+function Sims2Calendar.TemperatureForecastText(entry)
+    if not entry or not entry.temperatures then
+        return nil
+    end
+    local likely = entry.temperatures[1]
+    if not likely then
+        return nil
+    end
+    return Sims2Calendar.TemperatureRanges[likely.band].name .. " (" .. likely.chance .. "%)"
 end

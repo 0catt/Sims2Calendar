@@ -279,7 +279,7 @@ end
 --- Reads pending results from the controller & skips everything if the controller is busy.
 --- This is only for events/parties Vacations are handled in TickVacations
 function Sims2Calendar.Sync()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook then -- necessary check fix for vacationBook because if the controller was busy the result from either of them would be lost.
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook then -- necessary check fix for vacationBook because if the controller was busy the result from either of them would be lost.
         return
     end
     if Sims2Calendar.LotProblem() then
@@ -362,7 +362,7 @@ function Sims2Calendar.Sync()
 end
 
 function Sims2Calendar.RemoveIdleController()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or Sims2Calendar.pending or
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or Sims2Calendar.pending or
         Sims2Calendar.armedEvent then
         return
     end
@@ -387,7 +387,7 @@ function Sims2Calendar.RemoveIdleController()
 end
 
 function Sims2Calendar.HourlySync()
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
         return
     end
@@ -477,7 +477,7 @@ function Sims2Calendar.CheckStarted()
     end
     Sims2Calendar.scheduleFrames = 0
     local controller = Sims2Calendar.scheduleController
-    if not controller or Sims2Calendar.partyStart or Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
+    if not controller or Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
         return
     end
     if not Sims2Calendar.pending and not Sims2Calendar.armedEvent then

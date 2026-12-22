@@ -34,7 +34,11 @@ jobs:
           $stage = "stage"
           New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets", "$stage/Downloads", "$stage/Lua/Sims2Calendar/logs" | Out-Null
           Copy-Item lua/Sims2Calendar/*.lua "$stage/Lua/Sims2Calendar/"
+          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/weather" | Out-Null
+          Copy-Item lua/Sims2Calendar/weather/*.lua "$stage/Lua/Sims2Calendar/weather/"
           Copy-Item assets/*.png "$stage/Lua/Sims2Calendar/assets/"
+          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets/icon_cards" | Out-Null
+          Copy-Item assets/icon_cards/*.png "$stage/Lua/Sims2Calendar/assets/icon_cards/"
           Copy-Item packages/sims2calendar.package, packages/sims2calendar_SeasonLength7_OPTIONAL.package "$stage/Downloads/"
           Push-Location $stage
           7z a "../$name.zip" Lua Downloads

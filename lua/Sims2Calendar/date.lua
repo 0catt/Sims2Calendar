@@ -165,6 +165,7 @@ function Sims2Calendar.DayAt(today, offset)
     day.weekday = Sims2Calendar.Wrap(today.weekday + offset, Sims2Calendar.WeekLength)
     if today.held then
         day.season = today.season
+        day.quadrant = today.quadrant
         day.position = today.dayIndex
         day.length = today.length
         return day
@@ -184,6 +185,7 @@ function Sims2Calendar.DayAt(today, offset)
         position = position + length
     end
     day.season = season
+    day.quadrant = quadrant
     day.position = position
     day.length = length
     return day

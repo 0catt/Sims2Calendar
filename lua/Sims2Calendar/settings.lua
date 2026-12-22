@@ -35,6 +35,14 @@ function Sims2Calendar.TroubleshootingShown()
     return Sims2Calendar.Setting("troubleshooting", false)
 end
 
+function Sims2Calendar.BigSectionIcons()
+    return Sims2Calendar.Setting("bigsectionicons", false)
+end
+
+function Sims2Calendar.CompactBirthdays()
+    return Sims2Calendar.Setting("compactbirthdays", true)
+end
+
 function Sims2Calendar.WindowSize()
     local size = Sims2Calendar.Setting("windowsize", "medium")
     if Sims2Calendar.WindowSizes and Sims2Calendar.WindowSizes[size] then
@@ -71,21 +79,27 @@ function Sims2Calendar.SettingsControls(L, width)
             text = "A size that doesn't fit the screen falls back to a smaller one." }),
         L.Checkbox({ id = "calClock24", x = 16, y = 376, width = 20, height = 14 }),
         L.Text({ x = 42, y = 370, width = width - 58, height = 26, text = "Use 24 hour clock" }),
-        L.Separator({ x = 16, y = 404, width = width - 32 }),
-        L.Title({ x = 16, y = 412, width = width - 32, height = 30, text = "Seasons" }),
-        L.Button({ id = "calAlignSeasons", x = 16, y = 448, width = 240, height = 28,
+        L.Checkbox({ id = "calBigSectionIcons", x = 16, y = 406, width = 20, height = 14 }),
+        L.Text({ x = 42, y = 400, width = width - 58, height = 26, text = "Bigger section icons" }),
+        L.Text({ x = 42, y = 424, width = width - 58, height = 20, font = "DefaultFont11",
+            text = "Makes the day cards icons and strip bigger" }),
+        L.Checkbox({ id = "calCompactBirthdays", x = 16, y = 456, width = 20, height = 14 }),
+        L.Text({ x = 42, y = 450, width = width - 58, height = 26, text = "Compact Birthdays" }),
+        L.Separator({ x = 16, y = 486, width = width - 32 }),
+        L.Title({ x = 16, y = 494, width = width - 32, height = 30, text = "Seasons" }),
+        L.Button({ id = "calAlignSeasons", x = 16, y = 530, width = 240, height = 28,
             text = "Run Adjust Seasons Script" }),
-        L.Text({ x = 266, y = 450, width = width - 282, height = 24, font = "DefaultFont11",
+        L.Text({ x = 266, y = 532, width = width - 282, height = 24, font = "DefaultFont11",
             text = "Adjust the season remaining days to match the calendar" }),
     }
     if Sims2Calendar.TroubleshootingShown() then
-        table.insert(controls, L.Separator({ x = 16, y = 490, width = width - 32 }))
-        table.insert(controls, L.Title({ x = 16, y = 498, width = width - 32, height = 30, text = "Troubleshooting" }))
-        table.insert(controls, L.Button({ id = "calReport", x = 16, y = 534, width = 160, height = 28,
+        table.insert(controls, L.Separator({ x = 16, y = 572, width = width - 32 }))
+        table.insert(controls, L.Title({ x = 16, y = 580, width = width - 32, height = 30, text = "Troubleshooting" }))
+        table.insert(controls, L.Button({ id = "calReport", x = 16, y = 616, width = 160, height = 28,
             text = "Save Report", tip = "Save the calendar's state to the log" }))
-        table.insert(controls, L.Button({ id = "calReset", x = 186, y = 534, width = 160, height = 28,
+        table.insert(controls, L.Button({ id = "calReset", x = 186, y = 616, width = 160, height = 28,
             text = "Reset Calendar", tip = "Helps reset the calendar if it's stuck" }))
-        table.insert(controls, L.Button({ id = "calClear", x = 356, y = 534, width = 160, height = 28,
+        table.insert(controls, L.Button({ id = "calClear", x = 356, y = 616, width = 160, height = 28,
             text = "Clear Calendar", tip = "Removes all planned events and vacations" }))
     end
     return controls
@@ -95,6 +109,8 @@ function Sims2Calendar.SaveSettings(window)
     Sims2Calendar.SetSetting("newyearsbash", Sims2UI.GetChecked(window, "calNewYear") and true or false)
     Sims2Calendar.SetSetting("standinhost", Sims2UI.GetChecked(window, "calStandIn") and true or false)
     Sims2Calendar.SetSetting("clock24", Sims2UI.GetChecked(window, "calClock24") and true or false)
+    Sims2Calendar.SetSetting("bigsectionicons", Sims2UI.GetChecked(window, "calBigSectionIcons") and true or false)
+    Sims2Calendar.SetSetting("compactbirthdays", Sims2UI.GetChecked(window, "calCompactBirthdays") and true or false)
     Sims2Calendar.SetSetting("troubleshooting", Sims2Calendar.TroubleshootingShown())
     local hours = Sims2UI.GetNumber(window, "calWaitHours")
     if hours then
@@ -115,6 +131,8 @@ function Sims2Calendar.ShowSettings(window)
     Sims2UI.SetChecked(window, "calNewYear", Sims2Calendar.NewYearAllowed())
     Sims2UI.SetChecked(window, "calStandIn", Sims2Calendar.StandInAllowed())
     Sims2UI.SetChecked(window, "calClock24", Sims2Calendar.Clock24())
+    Sims2UI.SetChecked(window, "calBigSectionIcons", Sims2Calendar.BigSectionIcons())
+    Sims2UI.SetChecked(window, "calCompactBirthdays", Sims2Calendar.CompactBirthdays())
     local radios = { medium = "calSizeMedium", big = "calSizeBig", verybig = "calSizeVeryBig" }
     Sims2UI.SelectRadio(window, radios[Sims2Calendar.WindowSize()] or "calSizeMedium")
 end

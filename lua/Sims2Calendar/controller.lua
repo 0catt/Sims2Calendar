@@ -233,7 +233,7 @@ function Sims2Calendar.ClearVacation(controller)
 end
 
 function Sims2Calendar.BookVacation(bookerNid, done, honeymoon)
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
         return false, "the calendar controller is busy."
     end
@@ -257,7 +257,7 @@ function Sims2Calendar.BookVacation(bookerNid, done, honeymoon)
 end
 
 function Sims2Calendar.RefundVacation(today, vacation, done)
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart or Sims2Calendar.vacationBook or --checks if the controller is "free"
+    if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or --checks if the controller is "free"
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
         return false, "the calendar controller is busy, try again in a moment."
     end
@@ -381,7 +381,7 @@ function Sims2Calendar.StartWatching()
         onFrameUpdate = Delegates.OnFrameUpdate
     end
     Sims2Calendar.controllerCallback = AddGameCallback(onFrameUpdate, function()
-        if not Sims2Calendar.guestPick and not Sims2Calendar.partyStart and not Sims2Calendar.vacationBook then
+        if not Sims2Calendar.guestPick and not Sims2Calendar.vacationBook then
             return
         end
         if not Sims2Calendar.InLot() or not Sims2Calendar.SimulatorReady() then
@@ -389,12 +389,10 @@ function Sims2Calendar.StartWatching()
         end
         local ok, problem = pcall(function()
             Sims2Calendar.WatchGuestPicker()
-            Sims2Calendar.WatchPartyStart()
             Sims2Calendar.WatchVacationBooking()
         end)
         if not ok then
             Sims2Calendar.guestPick = nil
-            Sims2Calendar.partyStart = nil
             Sims2Calendar.vacationBook = nil
             Sims2Calendar.Notify("The calendar controller failed: " .. tostring(problem))
         end
@@ -420,43 +418,4 @@ function Sims2Calendar.PickGuests(hostNid, eventType, household, done)
     Sims2Calendar.guestPick = { controller = controller, done = done }
     Sims2Calendar.StartWatching()
     return true, table.getn(candidates)
-end
-
-function Sims2Calendar.WatchPartyStart()
-    local start = Sims2Calendar.partyStart
-    if not start then
-        return
-    end
-    local result = GetObjectAttribute(start.controller, Sims2Calendar.Attr.Request)
-    if result ~= Sims2Calendar.Code.Started and result ~= Sims2Calendar.Code.NotStarted then
-        return
-    end
-    Sims2Calendar.partyStart = nil
-    SetObjectAttribute(start.controller, Sims2Calendar.Attr.Request, 0)
-    start.done(result == Sims2Calendar.Code.Started)
-end
-
-function Sims2Calendar.StartParty(event, done)
-    if Sims2Calendar.guestPick or Sims2Calendar.partyStart then
-        return false, "the calendar controller is busy."
-    end
-    local kind = Sims2Calendar.PartyKind(event.type)
-    if not kind then
-        return false, Sims2Calendar.EventName(event) .. " cannot be started yet."
-    end
-    local hostObject = Sims2Calendar.Try(function() return Neighbor.new(event.host):GetObjectID() end)
-    if type(hostObject) ~= "number" or hostObject <= 0 then
-        return false, (event.hostName or "the host") .. " is not on this lot."
-    end
-    local controller = Sims2Calendar.Controller()
-    if not controller then
-        return false, "could not create the calendar controller. Is Sims2Calendar.package installed?"
-    end
-    SetObjectArray(controller, Sims2Calendar.GuestArray, event.guests or {})
-    SetObjectAttribute(controller, Sims2Calendar.Attr.PartyKind, kind)
-    SetObjectAttribute(controller, Sims2Calendar.Attr.Host, hostObject)
-    SetObjectAttribute(controller, Sims2Calendar.Attr.Request, Sims2Calendar.Code.Start)
-    Sims2Calendar.partyStart = { controller = controller, done = done }
-    Sims2Calendar.StartWatching()
-    return true
 end
