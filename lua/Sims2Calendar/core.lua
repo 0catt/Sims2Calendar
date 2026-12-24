@@ -1,5 +1,5 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.Version = "1.0.3"
+Sims2Calendar.Version = "2.0.0-pre"
 
 
 function Sims2Calendar.FrameworkReady()

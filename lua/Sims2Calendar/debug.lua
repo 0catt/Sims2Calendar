@@ -394,7 +394,7 @@ function Sims2Calendar.Clear()
     local events = Sims2Calendar.LoadEvents(today)
     for index = 1, table.getn(events) do
         if not events[index].honeymoon then
-            Sims2Calendar.RemoveEvent(today, events[index].dayNumber)
+            Sims2Calendar.RemoveEvent(today, events[index])
         end
     end
     Sims2Calendar.ResetController()

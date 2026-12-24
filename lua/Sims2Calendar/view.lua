@@ -114,15 +114,17 @@ function Sims2Calendar.FirstEventHour(today, day)
     return first
 end
 
-function Sims2Calendar.PlanBlockedBy(today, day, hasEvent, hasVacation)
+function Sims2Calendar.PlanBlockedBy(today, day, slots, hasVacation)
     if day.offset < 0 then
         return "past"
-    elseif hasEvent then
-        return "event"
     elseif hasVacation then
         return "vacation"
-    elseif Sims2Calendar.FirstEventHour(today, day) == nil then
+    end
+    local first = Sims2Calendar.FirstEventHour(today, day)
+    if first == nil then
         return "late"
+    elseif table.getn(Sims2Calendar.FreeTimes(slots, nil, first)) == 0 then
+        return "full"
     end
     return nil
 end
@@ -157,60 +159,73 @@ function Sims2Calendar.EventInfo(event)
     return count .. (count == 1 and " Guest Invited" or " Guests Invited")
 end
 
-function Sims2Calendar.AddPanel(view, today, events, vacations, day)
-    local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
-    local ongoing = nil
-    if day.offset == 0 and not event then
-        local ok, party = pcall(Sims2Calendar.OngoingParty)
-        ongoing = ok and party or nil
-    end
-    local blocked = Sims2Calendar.PlanBlockedBy(today, day, event ~= nil or ongoing ~= nil,
-        Sims2Calendar.VacationOnDay(vacations, day.dayNumber) ~= nil)
-    view:Show("plan", blocked == nil)
-    view:Show("planDisabled", blocked ~= nil)
-    Sims2Calendar.ShowBlockedTip(view, "planBlocked_", Sims2Calendar.PlanBlocked, blocked)
-
+function Sims2Calendar.ShowEventCard(view, index, event, canCancel)
+    local suffix = "_" .. index
     local thumbnailGuid = nil
-    if ongoing then
-        event = { type = ongoing.type, host = ongoing.host, hostName = ongoing.hostName, ongoing = true }
-        view:Text("eventTitleWide", Sims2Calendar.CardName(ongoing.type) .. " - " .. Sims2Calendar.PartyPhase(ongoing))
-        view:Text("eventHostName", ongoing.hostName and ("Thrown by " .. ongoing.hostName) or "")
-        view:Text("eventStart", Sims2Calendar.PartyStatusText(ongoing))
-        thumbnailGuid = ongoing.host and Sims2Calendar.SimGuid(ongoing.host)
-        if thumbnailGuid then
-            view:Thumbnail("eventHost", thumbnailGuid)
-        end
+    if event and event.ongoing then
+        local party = event.party
+        view:Text("eventTitleWide" .. suffix, Sims2Calendar.CardName(party.type) .. " - " .. Sims2Calendar.PartyPhase(party))
+        view:Text("eventHostName" .. suffix, party.hostName and ("Thrown by " .. party.hostName) or "")
+        view:Text("eventStart" .. suffix, Sims2Calendar.PartyStatusText(party))
+        thumbnailGuid = party.host and Sims2Calendar.SimGuid(party.host)
     elseif event then
-        view:Text("eventTitle", Sims2Calendar.CardName(event.type))
+        view:Text("eventTitle" .. suffix, Sims2Calendar.CardName(event.type))
         local line = event.hostName and ("Thrown by " .. event.hostName) or ""
         local pictured = event.host
         if event.celebrant then
             pictured = event.celebrant
             line = Sims2Calendar.CelebrantLine(event)
         end
-        view:Text("eventHostName", line)
-        view:Text("eventStart", "Starts at " .. Sims2Calendar.HourText(event.hour, event.minute))
-        view:Text("eventInfo", Sims2Calendar.EventInfo(event))
+        view:Text("eventHostName" .. suffix, line)
+        view:Text("eventStart" .. suffix, "Starts at " .. Sims2Calendar.HourText(event.hour, event.minute))
+        view:Text("eventInfo" .. suffix, Sims2Calendar.EventInfo(event))
         thumbnailGuid = pictured and Sims2Calendar.SimGuid(pictured)
-        if thumbnailGuid then
-            view:Thumbnail("eventHost", thumbnailGuid)
-        end
     end
-    view:Show("eventCard", event ~= nil)
+    if thumbnailGuid then
+        view:Thumbnail("eventHost" .. suffix, thumbnailGuid)
+    end
     local icon = event and (Sims2Calendar.TypeInfo(event.type) or {}).icon
-    for index = 2, 4 do
-        view:Show("eventIcon_" .. index, icon == index)
+    for kind = 2, 4 do
+        view:Show("eventIcon_" .. kind .. suffix, icon == kind)
     end
-    view:Show("eventIcon_party", event ~= nil and icon == nil)
-    view:Show("eventTitle", event ~= nil and not event.ongoing)
-    view:Show("eventTitleWide", event ~= nil and event.ongoing == true)
-    view:Show("eventHost", thumbnailGuid ~= nil)
-    view:Show("eventHostBack", thumbnailGuid ~= nil)
-    view:Show("eventHostName", event ~= nil)
-    view:Show("eventStart", event ~= nil)
-    view:Show("eventInfo", event ~= nil and not event.ongoing)
-    view:Show("cancelEvent", event ~= nil and not event.ongoing and day.offset >= 0)
-    return event ~= nil
+    view:Show("eventIcon_party" .. suffix, event ~= nil and icon == nil)
+    view:Show("eventTitle" .. suffix, event ~= nil and not event.ongoing)
+    view:Show("eventTitleWide" .. suffix, event ~= nil and event.ongoing == true)
+    view:Show("eventHost" .. suffix, thumbnailGuid ~= nil)
+    view:Show("eventHostBack" .. suffix, thumbnailGuid ~= nil)
+    view:Show("eventHostName" .. suffix, event ~= nil)
+    view:Show("eventStart" .. suffix, event ~= nil)
+    view:Show("eventInfo" .. suffix, event ~= nil and not event.ongoing)
+    view:Show("cancelEvent" .. suffix, event ~= nil and not event.ongoing and canCancel)
+end
+
+function Sims2Calendar.AddPanel(view, today, events, vacations, day)
+    local cards = {}
+    local ongoing = nil
+    if day.offset == 0 then
+        local ok, party = pcall(Sims2Calendar.OngoingParty)
+        ongoing = ok and party or nil
+    end
+    if ongoing then
+        table.insert(cards, { type = ongoing.type, host = ongoing.host, hostName = ongoing.hostName, ongoing = true,
+            party = ongoing })
+    end
+    local dayEvents = Sims2Calendar.EventsOnDay(events, today.family, day.dayNumber)
+    for index = 1, table.getn(dayEvents) do
+        table.insert(cards, dayEvents[index])
+    end
+    local slots = Sims2Calendar.DaySlots(today, day, events, ongoing)
+    local blocked = Sims2Calendar.PlanBlockedBy(today, day, slots,
+        Sims2Calendar.VacationOnDay(vacations, day.dayNumber) ~= nil)
+    view:Show("plan", blocked == nil)
+    view:Show("planDisabled", blocked ~= nil)
+    Sims2Calendar.ShowBlockedTip(view, "planBlocked_", Sims2Calendar.PlanBlocked, blocked)
+
+    for index = 1, Sims2Calendar.EventCards do
+        Sims2Calendar.ShowEventCard(view, index, cards[index], day.offset >= 0)
+    end
+    Sims2Calendar.shownCards = cards
+    return math.min(table.getn(cards), Sims2Calendar.EventCards)
 end
 
 -- Left Vacation panel
@@ -533,7 +548,7 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
     offset = math.max(0, math.min(offset or 0, Sims2Calendar.SideMaxOffset(entries)))
     local slot = 0
     local plan = false
-    local event = false
+    local cards = {}
     local vacation = false
     local vacationCard = false;
     for index = offset + 1, offset + Sims2Calendar.SideFit(entries, offset) do
@@ -546,7 +561,7 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
         elseif entry.vacation then
             vacation = true
         elseif entry.event then
-            event = true
+            cards[entry.event] = true
         elseif entry.vacationCard then
             vacationCard = true
         end
@@ -556,11 +571,13 @@ function Sims2Calendar.ShowSideEntries(view, entries, offset)
     end
     view:Show("planGroup", plan)
     view:Show("vacationGroup", vacation)
-    view:Show("eventCard", event)
+    for index = 1, Sims2Calendar.EventCards do
+        view:Show("eventCard_" .. index, cards[index] == true)
+    end
     view:Show("vacationCard", vacationCard)
 end
 
-function Sims2Calendar.SidePanel(view, rows, hasEvent, hasVacation)
+function Sims2Calendar.SidePanel(view, rows, eventCards, hasVacation)
     local entries = {}
     local lines = Sims2Calendar.SideLines(rows)
     for index = 1, table.getn(lines) do
@@ -568,8 +585,8 @@ function Sims2Calendar.SidePanel(view, rows, hasEvent, hasVacation)
     end
     table.insert(entries, { plan = true, height = Sims2Calendar.PlanHeight })
 
-    if hasEvent then
-        table.insert(entries, { event = true, height = Sims2Calendar.EventHeight, need = Sims2Calendar.eventNeed })
+    for index = 1, eventCards do
+        table.insert(entries, { event = index, height = Sims2Calendar.EventHeight, need = Sims2Calendar.eventNeed })
     end
     table.insert(entries, { vacation = true, height = Sims2Calendar.PlanHeight })
     if hasVacation then
@@ -623,7 +640,7 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
 
             local event = Sims2Calendar.EventOnDay(events, today.family, day.dayNumber)
             local label = ""
-            if not event and party and day.offset == 0 then
+            if party and day.offset == 0 then
                 label = "Event " .. Sims2Calendar.PartyPhase(party)
             end
             view:Text(Sims2Calendar.CellName("label", row, column), label)
@@ -661,9 +678,9 @@ function Sims2Calendar.BuildCalendarView(today, events, vacations, selected, par
     view:Show("weekdayCentered", not hasWeather)
     view:Show("seasonCentered", not hasWeather)
     Sims2Calendar.ShowTemperature(view, selectedDay)
-    local hasEvent = Sims2Calendar.AddPanel(view, today, events, vacations, selectedDay)
+    local eventCards = Sims2Calendar.AddPanel(view, today, events, vacations, selectedDay)
     local hasVacation = Sims2Calendar.AddVacationPanel(view, today, events, vacations, selectedDay)
-    Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), hasEvent, hasVacation)
+    Sims2Calendar.SidePanel(view, Sims2Calendar.ScheduleOn(sims, selectedDay, today), eventCards, hasVacation)
     return view
 end
 
@@ -854,7 +871,7 @@ function Sims2Calendar.PickBooker(today, day)
     local ok, problem = Sims2UI.Open(Sims2Calendar.BuildBookerLayout(names), {
         OnOpen = function(window)
             local view = Sims2Calendar.NewView()
-            view:Text("date", Sims2Calendar.DayName(day))
+            view:Text("title", "Book vacation for " .. Sims2Calendar.DayName(day))
             for index = 1, table.getn(sims) do
                 if sims[index].guid then
                     view:Thumbnail("hostThumbnail_" .. index, sims[index].guid)
@@ -920,7 +937,7 @@ function Sims2Calendar.OpenCalendar(selected)
     Sims2Calendar.SafeSync()
     local state = { selected = selected }
     local function TodayParty(quick)
-        if not state.today or Sims2Calendar.EventOnDay(state.events, state.today.family, state.today.dayNumber) then
+        if not state.today then
             return nil
         end
         local found, party = pcall(Sims2Calendar.OngoingParty, quick)
@@ -963,7 +980,7 @@ function Sims2Calendar.OpenCalendar(selected)
         if phase ~= state.partyPhase then
             Refresh(window)
         elseif party and SelectedDay().offset == 0 then
-            if not Sims2UI.SetText(window, "eventStart", Sims2Calendar.PartyStatusText(party)) then
+            if not Sims2UI.SetText(window, "eventStart_1", Sims2Calendar.PartyStatusText(party)) then
                 Sims2Calendar.liveCalendar = nil
             end
         end
@@ -993,6 +1010,7 @@ function Sims2Calendar.OpenCalendar(selected)
         OnClick = function(window, control)
             local row, column = Sims2Calendar.CellFromButton(control)
             local weatherRow, weatherColumn = Sims2Calendar.CellFromWeatherTip(control)
+            local _, _, cancelIndex = string.find(tostring(control), "^cancelEvent_(%d+)$")
             if weatherRow then
                 Sims2Calendar.OpenHourlyWeather(state.today, Sims2Calendar.DayAt(state.today,
                     Sims2Calendar.CellOffset(state.today, weatherRow, weatherColumn)))
@@ -1003,7 +1021,8 @@ function Sims2Calendar.OpenCalendar(selected)
                 RefreshIfHourChanged(window)
                 local day = SelectedDay()
                 local first = Sims2Calendar.FirstEventHour(state.today, day)
-                local planned = first and Sims2Calendar.AddEventFlow(state.today, day, first)
+                local slots = Sims2Calendar.DaySlots(state.today, day, state.events, day.offset == 0 and state.party or nil)
+                local planned = first and Sims2Calendar.AddEventFlow(state.today, day, first, slots)
                 if planned then
                     Sims2UI.Close(window)
                     Sims2Calendar.PickGuestsFor(state.today, planned, state.selected)
@@ -1016,10 +1035,10 @@ function Sims2Calendar.OpenCalendar(selected)
                     Sims2UI.Close(window)
                     Sims2Calendar.BookVacationFor(state.today, day, booker, state.selected)
                 end
-            elseif control == "cancelEvent" then
+            elseif cancelIndex then
                 local day = SelectedDay()
-                local event = Sims2Calendar.EventOnDay(state.events, state.today.family, day.dayNumber)
-                if event and Sims2Calendar.ConfirmCancel(event, day) then
+                local event = (Sims2Calendar.shownCards or {})[tonumber(cancelIndex)]
+                if event and not event.ongoing and Sims2Calendar.ConfirmCancel(event, day) then
                     local text = Sims2Calendar.EventName(event) ..
                         " on " .. Sims2Calendar.DayName(day) .. " was cancelled."
                     Sims2UI.Close(window)

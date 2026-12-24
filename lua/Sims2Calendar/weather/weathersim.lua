@@ -471,7 +471,7 @@ function Sims2Calendar.WatchWeatherSegment()
     local now = Sims2Calendar.GameMinute()
     local lot = Sims2Calendar.Global("Current House")
     local controller = Sims2Calendar.ObjectIds(Sims2Calendar.ClimateGuid)[1]
-    if not now or not controller then
+    if not now or not controller or Sims2Calendar.LotProblem() then
         if watch then
             Sims2Calendar.RememberWeather(watch, watch.now)
         end
@@ -481,6 +481,9 @@ function Sims2Calendar.WatchWeatherSegment()
     local values = {}
     for index = 1, table.getn(Sims2Calendar.SegmentWatchAttributes) do
         values[index] = Sims2Calendar.ControllerValue(controller, Sims2Calendar.SegmentWatchAttributes[index])
+    end
+    if values[1] == 0 then
+        return
     end
     if not watch or watch.lot ~= lot then
         if watch then

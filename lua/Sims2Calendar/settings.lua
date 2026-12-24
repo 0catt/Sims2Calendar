@@ -52,6 +52,8 @@ function Sims2Calendar.WindowSize()
 end
 
 function Sims2Calendar.SettingsControls(L, width)
+    local half = math.floor(width / 2)
+    local right = half + 16
     local controls = {
         L.Title({ x = 16, y = 10, width = width - 32, height = 30, text = "Events" }),
         L.Checkbox({ id = "calNewYear", x = 16, y = 54, width = 20, height = 14 }),
@@ -69,37 +71,39 @@ function Sims2Calendar.SettingsControls(L, width)
             value = Sims2Calendar.RetryEvery() }),
         L.Separator({ x = 16, y = 206, width = width - 32 }),
         L.Title({ x = 16, y = 214, width = width - 32, height = 30, text = "Calendar window" }),
-        L.Radio({ id = "calSizeMedium", group = "calWindowSize", x = 16, y = 258, width = 20, height = 15 }),
-        L.Text({ x = 42, y = 252, width = 200, height = 26, text = "Medium" }),
-        L.Radio({ id = "calSizeBig", group = "calWindowSize", x = 16, y = 286, width = 20, height = 15 }),
-        L.Text({ x = 42, y = 280, width = 200, height = 26, text = "Big" }),
-        L.Radio({ id = "calSizeVeryBig", group = "calWindowSize", x = 16, y = 314, width = 20, height = 15 }),
-        L.Text({ x = 42, y = 308, width = 200, height = 26, text = "Very Big" }),
-        L.Text({ x = 42, y = 336, width = width - 58, height = 20, font = "DefaultFont11",
+        L.Text({ x = 16, y = 252, width = half - 32, height = 26, text = "Window size" }),
+        L.Radio({ id = "calSizeMedium", group = "calWindowSize", x = 16, y = 284, width = 20, height = 15 }),
+        L.Text({ x = 42, y = 278, width = 200, height = 26, text = "Medium" }),
+        L.Radio({ id = "calSizeBig", group = "calWindowSize", x = 16, y = 312, width = 20, height = 15 }),
+        L.Text({ x = 42, y = 306, width = 200, height = 26, text = "Big" }),
+        L.Radio({ id = "calSizeVeryBig", group = "calWindowSize", x = 16, y = 340, width = 20, height = 15 }),
+        L.Text({ x = 42, y = 334, width = 200, height = 26, text = "Very Big" }),
+        L.Text({ x = 42, y = 362, width = half - 58, height = 32, font = "DefaultFont11",
             text = "A size that doesn't fit the screen falls back to a smaller one." }),
-        L.Checkbox({ id = "calClock24", x = 16, y = 376, width = 20, height = 14 }),
-        L.Text({ x = 42, y = 370, width = width - 58, height = 26, text = "Use 24 hour clock" }),
-        L.Checkbox({ id = "calBigSectionIcons", x = 16, y = 406, width = 20, height = 14 }),
-        L.Text({ x = 42, y = 400, width = width - 58, height = 26, text = "Bigger section icons" }),
-        L.Text({ x = 42, y = 424, width = width - 58, height = 20, font = "DefaultFont11",
+        L.Checkbox({ id = "calBigSectionIcons", x = 16, y = 408, width = 20, height = 14 }),
+        L.Text({ x = 42, y = 402, width = half - 58, height = 26, text = "Bigger section icons" }),
+        L.Text({ x = 42, y = 426, width = half - 58, height = 32, font = "DefaultFont11",
             text = "Makes the day cards icons and strip bigger" }),
-        L.Checkbox({ id = "calCompactBirthdays", x = 16, y = 456, width = 20, height = 14 }),
-        L.Text({ x = 42, y = 450, width = width - 58, height = 26, text = "Compact Birthdays" }),
-        L.Separator({ x = 16, y = 486, width = width - 32 }),
-        L.Title({ x = 16, y = 494, width = width - 32, height = 30, text = "Seasons" }),
-        L.Button({ id = "calAlignSeasons", x = 16, y = 530, width = 240, height = 28,
+        L.Checkbox({ id = "calCompactBirthdays", x = 16, y = 470, width = 20, height = 14 }),
+        L.Text({ x = 42, y = 464, width = half - 58, height = 26, text = "Compact Birthdays" }),
+        L.Separator({ x = half, y = 252, width = 1, height = 242 }),
+        L.Checkbox({ id = "calClock24", x = right, y = 258, width = 20, height = 14 }),
+        L.Text({ x = right + 26, y = 252, width = width - right - 42, height = 26, text = "Use 24 hour clock" }),
+        L.Separator({ x = 16, y = 500, width = width - 32 }),
+        L.Title({ x = 16, y = 508, width = width - 32, height = 30, text = "Seasons" }),
+        L.Button({ id = "calAlignSeasons", x = 16, y = 544, width = 240, height = 28,
             text = "Run Adjust Seasons Script" }),
-        L.Text({ x = 266, y = 532, width = width - 282, height = 24, font = "DefaultFont11",
+        L.Text({ x = 266, y = 546, width = width - 282, height = 24, font = "DefaultFont11",
             text = "Adjust the season remaining days to match the calendar" }),
     }
     if Sims2Calendar.TroubleshootingShown() then
-        table.insert(controls, L.Separator({ x = 16, y = 572, width = width - 32 }))
-        table.insert(controls, L.Title({ x = 16, y = 580, width = width - 32, height = 30, text = "Troubleshooting" }))
-        table.insert(controls, L.Button({ id = "calReport", x = 16, y = 616, width = 160, height = 28,
+        table.insert(controls, L.Separator({ x = 16, y = 586, width = width - 32 }))
+        table.insert(controls, L.Title({ x = 16, y = 594, width = width - 32, height = 30, text = "Troubleshooting" }))
+        table.insert(controls, L.Button({ id = "calReport", x = 16, y = 630, width = 160, height = 28,
             text = "Save Report", tip = "Save the calendar's state to the log" }))
-        table.insert(controls, L.Button({ id = "calReset", x = 186, y = 616, width = 160, height = 28,
+        table.insert(controls, L.Button({ id = "calReset", x = 186, y = 630, width = 160, height = 28,
             text = "Reset Calendar", tip = "Helps reset the calendar if it's stuck" }))
-        table.insert(controls, L.Button({ id = "calClear", x = 356, y = 616, width = 160, height = 28,
+        table.insert(controls, L.Button({ id = "calClear", x = 356, y = 630, width = 160, height = 28,
             text = "Clear Calendar", tip = "Removes all planned events and vacations" }))
     end
     return controls

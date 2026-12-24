@@ -307,6 +307,10 @@ Sims2Calendar.HostRules = {
 }
 
 function Sims2Calendar.FixedHourFits(typeIndex, context)
+    if context.slots then
+        local firstHour = context.firstHour or Sims2Calendar.EarliestEventHour
+        return table.getn(Sims2Calendar.FreeTimes(context.slots, typeIndex, firstHour)) > 0
+    end
     local fixed = Sims2Calendar.FixedHourFor(typeIndex)
     if fixed then
         return not context.firstHour or fixed >= context.firstHour

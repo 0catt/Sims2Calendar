@@ -10,42 +10,28 @@ function Sims2Calendar.ChooseType(sim, current, context)
     return Sims2Calendar.HostTypes(sim, context)[1]
 end
 
-function Sims2Calendar.EventSummary(choice, host, context)
-    local text = Sims2Calendar.TypeName(choice.type) .. " at " .. Sims2Calendar.HourText(choice.hour, choice.minute) ..
-        ", thrown by " .. host.name
-    if Sims2Calendar.TypeKey(choice.type) == "birthday" then
-        local names = {}
-        local birthdays = Sims2Calendar.BirthdaySims(context)
-        for index = 1, table.getn(birthdays) do
-            names[index] = birthdays[index].name
-        end
-        local count = table.getn(names)
-        local last = table.remove(names)
-        if count > 1 then
-            text = text .. " for " .. table.concat(names, ", ") .. " and " .. last
-        elseif last then
-            text = text .. " for " .. last
-        end
-    end
-    return text
-end
-
 -- Build the Add event window
 function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     local view = Sims2Calendar.NewView()
     local host = sims[choice.host]
-    view:Text("title", "Add Event")
-    view:Text("date", Sims2Calendar.DayName(day))
-    if choice.type then
-        view:Text("summary", Sims2Calendar.EventSummary(choice, host, context))
-    else
-        view:Text("summary", host.name .. " can't throw any of these events.")
-    end
+    view:Text("title", "Add event for " .. Sims2Calendar.DayName(day))
     local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
-    view:Number("eventHour", choice.hour)
+    local clock12 = not Sims2Calendar.Clock24()
+    if clock12 then
+        view:Number("eventHour", math.mod(choice.hour + 11, 12) + 1)
+        view:Text("eventAmPm", choice.hour >= 12 and "PM" or "AM")
+    else
+        view:Number("eventHour", choice.hour)
+    end
     view:Number("eventMinute", choice.minute)
     local controls = { "eventHour", "eventHourFrame", "eventHourUp", "eventHourDown", "eventMinute",
         "eventMinuteFrame", "eventMinuteUp", "eventMinuteDown", "timeColon" }
+    if clock12 then
+        table.insert(controls, "eventAmPm")
+        table.insert(controls, "eventAmPmFrame")
+        table.insert(controls, "eventAmPmUp")
+        table.insert(controls, "eventAmPmDown")
+    end
     for index = 1, table.getn(controls) do
         view:Show(controls[index], not fixed)
     end
@@ -60,13 +46,12 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     end
 
     local allowed = Sims2Calendar.HostTypes(host, context)
-    view:Text("type", choice.type and Sims2Calendar.TypeName(choice.type) or "")
+    view:Text("type", choice.type and Sims2Calendar.TypeName(choice.type) or "None available")
     view:Show("previousType", table.getn(allowed) > 1)
     view:Show("nextType", table.getn(allowed) > 1)
-    view:Show("save", choice.type ~= nil)
+    view:Show("save", choice.type ~= nil and not choice.noTime)
     local honeymoon = choice.type ~= nil and Sims2Calendar.TypeKey(choice.type) == "wedding" and Sims2Calendar.HasVacationHood()
-    view:Show("honeymoon", honeymoon)
-    view:Show("honeymoonLabel", honeymoon)
+    view:Show("honeymoonRow", honeymoon)
     return view
 end
 
@@ -87,7 +72,7 @@ end
 
 
 --add event window flow
-function Sims2Calendar.AddEventFlow(today, day, firstHour)
+function Sims2Calendar.AddEventFlow(today, day, firstHour, slots)
     local sims = {}
     local simTemp = Sims2Calendar.HouseholdSims(today)
 
@@ -104,6 +89,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
     end
     local context = Sims2Calendar.NewHostContext(today, day, sims, simTemp)
     context.firstHour = firstHour
+    context.slots = slots or {}
     local freeHour = math.max(Sims2Calendar.DefaultEventHour, firstHour)
     local host = Sims2Calendar.FirstHost(context) or 1
     local choice = {
@@ -111,8 +97,41 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
         type = Sims2Calendar.ChooseType(sims[host], 1, context),
         hour = freeHour,
         minute = 0,
+        direction = 1,
     }
     local freeMinute = 0
+    local function HourLimits()
+        return math.max(firstHour, Sims2Calendar.EarliestHourFor(choice.type)), Sims2Calendar.LatestHourFor(choice.type)
+    end
+    local function FitTime(target, direction)
+        local times = Sims2Calendar.FreeTimes(context.slots, choice.type, firstHour)
+        local count = table.getn(times)
+        if count == 0 then
+            return nil
+        end
+        local best = nil
+        for index = 1, count do
+            local time = times[index]
+            if time == target then
+                return target
+            end
+            if direction > 0 then
+                if time > target and not best then
+                    best = time
+                end
+            elseif direction < 0 then
+                if time < target then
+                    best = time
+                end
+            elseif not best or math.abs(time - target) < math.abs(best - target) then
+                best = time
+            end
+        end
+        if not best then
+            best = direction > 0 and times[1] or times[count]
+        end
+        return best
+    end
     local function ApplyFixedHour() -- handles parties with a fixed hour, stuff like New Years Bash
         local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
         if fixed then
@@ -126,20 +145,70 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
         end
         choice.fixed = fixed
         if not fixed then
-            local earliest = math.max(firstHour, Sims2Calendar.EarliestHourFor(choice.type))
-            local latest = Sims2Calendar.LatestHourFor(choice.type)
+            local earliest, latest = HourLimits()
             choice.hour = math.min(math.max(choice.hour, earliest), latest)
             choice.minute = math.min(math.max(choice.minute, 0), 59)
-            Sims2UI.SetNumberRange("eventHour", earliest, latest)
+            if Sims2Calendar.Clock24() then
+                Sims2UI.SetNumberRange("eventHour", earliest - 1, latest + 1)
+            else
+                Sims2UI.SetNumberRange("eventHour", 0, 13)
+            end
             Sims2UI.SetNumberRange("eventMinute", 0, 59)
+            local fitted = FitTime(choice.hour * 60 + choice.minute, choice.direction or 0)
+            choice.noTime = fitted == nil
+            if fitted then
+                choice.hour = math.floor(fitted / 60)
+                choice.minute = math.mod(fitted, 60)
+            end
+        else
+            choice.noTime = false
         end
+        choice.direction = nil
     end
     local function ReadTime(window)
         if choice.fixed then
             return
         end
-        choice.hour = Sims2UI.GetNumber(window, "eventHour")
+        local hour = Sims2UI.GetNumber(window, "eventHour")
+        local before = choice.hour * 60 + choice.minute
+        local wrapped = 0
+        if not Sims2Calendar.Clock24() then
+            local before = math.mod(choice.hour + 11, 12) + 1
+            local pm = choice.hour >= 12
+            if hour == 13 then
+                hour = 1
+            elseif hour == 0 then
+                hour = 12
+            end
+            if before == 11 and hour == 12 and pm then
+                hour = 24
+            else
+                if (before == 11 and hour == 12) or (before == 12 and hour == 11) then
+                    pm = not pm
+                end
+                hour = math.mod(hour, 12) + (pm and 12 or 0)
+            end
+        end
+        local earliest, latest = HourLimits()
+        if choice.hour == latest and hour > latest then
+            hour = earliest
+            wrapped = 1
+        elseif choice.hour == earliest and hour < earliest then
+            hour = latest
+            wrapped = -1
+        end
+        choice.hour = hour
         choice.minute = Sims2UI.GetNumber(window, "eventMinute")
+        local after = choice.hour * 60 + choice.minute
+        if wrapped ~= 0 then
+            choice.direction = wrapped
+        elseif after > before then
+            choice.direction = 1
+        elseif after < before then
+            choice.direction = -1
+        else
+            choice.direction = 0
+        end
         freeHour = choice.hour
         freeMinute = choice.minute
     end
@@ -201,12 +270,19 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour)
                 end
                 local step = control == "nextType" and 1 or -1
                 choice.type = allowed[math.mod(position - 1 + step + count, count) + 1]
+            elseif (control == "eventAmPmUp" or control == "eventAmPmDown") and not choice.fixed then
+                ReadTime(window)
+                choice.hour = math.mod(choice.hour + 12, 24)
+                freeHour = choice.hour
             elseif hostIndex then
                 choice.host = tonumber(hostIndex)
                 choice.type = Sims2Calendar.ChooseType(sims[choice.host], choice.type, context)
             elseif control == "save" and choice.type then
                 ReadTime(window)
                 ApplyFixedHour()
+                if choice.noTime then
+                    return
+                end
                 local sim = sims[choice.host] -- party host
                 local celebrant = nil -- to whoom, adults throwing parties for adults for example.
                 local celebrants = {}

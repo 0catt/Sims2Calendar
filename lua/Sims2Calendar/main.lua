@@ -161,6 +161,11 @@ if not Sims2Calendar.scheduleCallbacks then
             Sims2Calendar.liveCalendar = nil
             Sims2Calendar.LogProblem("calendar update", problem)
         end
+        ok, problem = pcall(Sims2Calendar.WatchPartyTiming)
+        if not ok then
+            Sims2Calendar.partyTiming = nil
+            Sims2Calendar.LogProblem("party timing", problem)
+        end
         if Sims2Calendar.WatchWeatherSegment then
             ok, problem = pcall(Sims2Calendar.WatchWeatherSegment)
             if not ok then
