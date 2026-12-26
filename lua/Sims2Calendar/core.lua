@@ -1,6 +1,12 @@
 Sims2Calendar = Sims2Calendar or {}
 Sims2Calendar.Version = "2.0.0-pre"
 
+Sims2Calendar.LotType = {
+    Residential = 0,
+    Dorm = 2,
+    Fraternity = 3,
+}
+
 
 function Sims2Calendar.FrameworkReady()
     return Sims2UI ~= nil and Sims2UI.Layout ~= nil and Sims2UI.Available ~= nil and Sims2UI.Available()
@@ -20,6 +26,8 @@ function Sims2Calendar.MissingFile()
         { "party.lua", Sims2Calendar.SafeSync },
         { "layout.lua", Sims2Calendar.BuildCalendarLayout },
         { "view.lua", Sims2Calendar.OpenCalendar },
+        { "mode.lua", Sims2Calendar.CalendarMode },
+        { "residential.lua", Sims2Calendar.ResidentialCalendar },
         { "addevent.lua", Sims2Calendar.AddEventFlow },
         { "seasonscript.lua", Sims2Calendar.AlignSeasonsNow },
         { "vacation.lua", Sims2Calendar.LoadVacations },
@@ -121,6 +129,40 @@ function Sims2Calendar.LogProblem(check, problem)
     end
     Sims2Calendar.lastProblems[check] = message
     Sims2Calendar.Log(message)
+end
+
+Sims2Calendar.strings = nil
+
+function Sims2Calendar.LoadStrings()
+    if not (Sims2UI and Sims2UI.LoadStrings) then
+        return nil
+    end
+    local strings, problems = Sims2UI.LoadStrings("Sims2Calendar")
+    Sims2Calendar.strings = strings
+    Sims2Calendar.Log("strings: game language " .. tostring(Sims2UI.Language()) .. ", loaded " .. tostring(strings.code))
+    for index = 1, table.getn(problems) do
+        Sims2Calendar.Log("strings: " .. problems[index])
+    end
+    return strings
+end
+
+function Sims2Calendar.T(id, values)
+    if not Sims2Calendar.strings then
+        Sims2Calendar.LoadStrings()
+    end
+    if Sims2UI and Sims2UI.Text then
+        return Sims2UI.Text(Sims2Calendar.strings, id, values)
+    end
+    return id
+end
+
+function Sims2Calendar.TCount(id, count, values)
+    values = values or {}
+    values.n = count
+    if count == 1 then
+        return Sims2Calendar.T(id .. ".one", values)
+    end
+    return Sims2Calendar.T(id .. ".other", values)
 end
 
 function Sims2Calendar.WarnNoFramework()

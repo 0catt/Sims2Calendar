@@ -120,71 +120,11 @@ function Sims2Calendar.ScheduleSims(today)
     return sims
 end
 
-Sims2Calendar.JobNames = {
-    [tonumber("D08F400A", 16)] = "Owned Business",
-    [tonumber("316BD91F", 16)] = "Owned Business",
-    [tonumber("3240CBA5", 16)] = "Adventurer",
-    [tonumber("4E6FFFBC", 16)] = "Artist",
-    [tonumber("2C89E95F", 16)] = "Athletics",
-    [tonumber("45196555", 16)] = "Business",
-    [tonumber("F3E1C301", 16)] = "Construction",
-    [tonumber("6C9EBD0E", 16)] = "Criminal",
-    [tonumber("EC9EBD5F", 16)] = "Culinary",
-    [tonumber("D3E09422", 16)] = "Dance",
-    [tonumber("72428B30", 16)] = "Education",
-    [tonumber("B3E09417", 16)] = "Entertainment",
-    [tonumber("F240C306", 16)] = "Gamer",
-    [tonumber("33E0940E", 16)] = "Intelligence",
-    [tonumber("7240D944", 16)] = "Journalism",
-    [tonumber("12428B19", 16)] = "Law",
-    [tonumber("AC9EBCE3", 16)] = "Law Enforcement",
-    [tonumber("0C7761FD", 16)] = "Medicine",
-    [tonumber("6C9EBD32", 16)] = "Military",
-    [tonumber("B2428B0C", 16)] = "Music",
-    [tonumber("EE70001C", 16)] = "Natural Scientist",
-    [tonumber("73E09404", 16)] = "Oceanography",
-    [tonumber("2E6FFF87", 16)] = "Paranormal",
-    [tonumber("2C945B14", 16)] = "Politics",
-    [tonumber("0C9EBD47", 16)] = "Science",
-    [tonumber("AE6FFFB0", 16)] = "Show Business",
-    [tonumber("EC77620B", 16)] = "Slacker",
-    [tonumber("D188A400", 16)] = "Security",
-    [tonumber("B188A4C1", 16)] = "Service",
-    [tonumber("D175CC2D", 16)] = "Show Business",
-    [tonumber("CC8F4C11", 16)] = "Private School",
-    [tonumber("D06788B5", 16)] = "School",
-    [tonumber("F240D235", 16)] = "Adventurer",
-    [tonumber("AC89E947", 16)] = "Athletics",
-    [tonumber("4C1E0577", 16)] = "Business",
-    [tonumber("53E1C30F", 16)] = "Construction",
-    [tonumber("ACA07ACD", 16)] = "Criminal",
-    [tonumber("4CA07B0C", 16)] = "Culinary",
-    [tonumber("D3E094A5", 16)] = "Dance",
-    [tonumber("D243BBEC", 16)] = "Education",
-    [tonumber("53E09494", 16)] = "Entertainment",
-    [tonumber("1240C962", 16)] = "Gamer",
-    [tonumber("93E094C0", 16)] = "Intelligence",
-    [tonumber("5240E212", 16)] = "Journalism",
-    [tonumber("1243BBDE", 16)] = "Law",
-    [tonumber("6CA07B39", 16)] = "Law Enforcement",
-    [tonumber("AC89E918", 16)] = "Medicine",
-    [tonumber("CCA07B66", 16)] = "Military",
-    [tonumber("B243BBD2", 16)] = "Music",
-    [tonumber("13E09443", 16)] = "Oceanography",
-    [tonumber("CCA07B8D", 16)] = "Politics",
-    [tonumber("ECA07BB0", 16)] = "Science",
-    [tonumber("6CA07BDC", 16)] = "Slacker",
-}
-
 function Sims2Calendar.JobName(job)
     if not job then
-        return "Work"
+        return Sims2Calendar.T("tip.work")
     end
-    local name = Sims2Calendar.JobNames[job.guid]
-    if name then
-        return name
-    end
-    name = Sims2Calendar.Try(function()
+    local name = Sims2Calendar.Try(function()
         if GlobalObjManager:isValidObjectGUID(job.guid) then
             return GetCatalogName(job.guid)
         end
@@ -192,7 +132,7 @@ function Sims2Calendar.JobName(job)
     if type(name) == "string" and name ~= "" then
         return name
     end
-    return "Work"
+    return Sims2Calendar.T("tip.work")
 end
 
 function Sims2Calendar.JobIconKey(job)
@@ -244,20 +184,20 @@ function Sims2Calendar.BirthdaysOnly(rows)
     return Sims2Calendar.ScheduleItems(rows, true)
 end
 
-Sims2Calendar.NextAgeNames = {
-    [1] = "Toddler",
-    [2] = "Child",
-    [3] = "Teen",
-    [16] = "Adult",
-    [19] = "Elder",
+Sims2Calendar.NextAgeIds = {
+    [1] = "toddler",
+    [2] = "child",
+    [3] = "teen",
+    [16] = "adult",
+    [19] = "elder",
 }
 
 function Sims2Calendar.GrowsUpText(sim)
-    local next = Sims2Calendar.NextAgeNames[sim.age or 0]
+    local next = Sims2Calendar.NextAgeIds[sim.age or 0]
     if next then
-        return "Grows up to " .. next
+        return Sims2Calendar.T("tip.growsUpTo", { age = Sims2Calendar.T("age." .. next) })
     end
-    return "Birthday"
+    return Sims2Calendar.T("tip.birthday")
 end
 
 function Sims2Calendar.ScheduleOn(sims, day, today)

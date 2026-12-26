@@ -1,6 +1,19 @@
 Sims2Calendar = Sims2Calendar or {}
-Sims2Calendar.SeasonNames = { [0] = "Spring", [1] = "Summer", [2] = "Fall", [3] = "Winter" }
-Sims2Calendar.WeekdayNames = { [0] = "Monday", [1] = "Tuesday", [2] = "Wednesday", [3] = "Thursday", [4] = "Friday", [5] = "Saturday", [6] = "Sunday" }
+Sims2Calendar.SeasonIds = { [0] = "spring", [1] = "summer", [2] = "fall", [3] = "winter" }
+Sims2Calendar.WeekdayIds = { [0] = "monday", [1] = "tuesday", [2] = "wednesday", [3] = "thursday", [4] = "friday",
+    [5] = "saturday", [6] = "sunday" }
+
+function Sims2Calendar.SeasonName(season)
+    return Sims2Calendar.T("season." .. tostring(Sims2Calendar.SeasonIds[season]))
+end
+
+function Sims2Calendar.WeekdayName(weekday)
+    return Sims2Calendar.T("weekday." .. tostring(Sims2Calendar.WeekdayIds[weekday]))
+end
+
+function Sims2Calendar.WeekdayShortName(weekday)
+    return Sims2Calendar.T("weekdayShort." .. tostring(Sims2Calendar.WeekdayIds[weekday]))
+end
 Sims2Calendar.SeasonCount = 4
 Sims2Calendar.WeekLength = 7
 Sims2Calendar.DefaultSeasonLength = 7
@@ -78,7 +91,7 @@ function Sims2Calendar.SeasonOrder(neighborhood)
         local season = manager and Sims2Calendar.Try(function()
             return manager:getSeasonOfQuadrant(neighborhood, quadrant)
         end)
-        if type(season) ~= "number" or not Sims2Calendar.SeasonNames[season] then
+        if type(season) ~= "number" or not Sims2Calendar.SeasonIds[season] then
             return nil
         end
         order[quadrant] = season
@@ -154,7 +167,7 @@ function Sims2Calendar.Clock(today)
 end
 
 function Sims2Calendar.Describe(today)
-    return Sims2Calendar.WeekdayNames[today.weekday] .. ", " .. Sims2Calendar.SeasonNames[today.season] ..
+    return Sims2Calendar.WeekdayIds[today.weekday] .. ", " .. Sims2Calendar.SeasonIds[today.season] ..
         " day " .. (today.dayIndex + 1) .. " of " .. today.length .. ", " .. Sims2Calendar.Clock(today) ..
         " (season lengths " .. today.lengths[0] .. "/" .. today.lengths[1] .. "/" .. today.lengths[2] .. "/" ..
         today.lengths[3] .. " from " .. today.lengthsSource .. ")"
@@ -193,21 +206,22 @@ end
 
 function Sims2Calendar.DayTitle(day)
     if day.offset == 0 then
-        return "Today"
+        return Sims2Calendar.T("day.today")
     end
     if day.offset == 1 then
-        return "Tomorrow"
+        return Sims2Calendar.T("day.tomorrow")
     end
-    return Sims2Calendar.WeekdayNames[day.weekday]
+    return Sims2Calendar.WeekdayName(day.weekday)
 end
 
 function Sims2Calendar.DayName(day)
-    local text = Sims2Calendar.WeekdayNames[day.weekday] .. ", " .. Sims2Calendar.SeasonNames[day.season] .. " day " .. (day.position + 1)
+    local text = Sims2Calendar.T("day.name", { weekday = Sims2Calendar.WeekdayName(day.weekday),
+        season = Sims2Calendar.SeasonName(day.season), day = day.position + 1 })
     if day.offset == 0 then
-        return "Today, " .. text
+        return Sims2Calendar.T("day.todayName", { name = text })
     end
     if day.offset == 1 then
-        return "Tomorrow, " .. text
+        return Sims2Calendar.T("day.tomorrowName", { name = text })
     end
     return text
 end
@@ -217,9 +231,9 @@ function Sims2Calendar.HourText(hour, minute)
     if Sims2Calendar.Clock24 == nil or Sims2Calendar.Clock24() then
         return string.format("%02d:%02d", hour, minute)
     end
-    local suffix = "AM"
+    local suffix = Sims2Calendar.T("clock.am")
     if hour >= 12 then
-        suffix = "PM"
+        suffix = Sims2Calendar.T("clock.pm")
     end
     local shown = math.mod(hour, 12)
     if shown == 0 then

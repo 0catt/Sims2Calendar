@@ -17,9 +17,6 @@ Sims2Calendar.RelationshipFlags = {
 
 Sims2Calendar.GraduatedFlag = 7
 Sims2Calendar.UniversityNeighborhood = 2
-Sims2Calendar.FraternityZoning = 3
-Sims2Calendar.DormZoning = 2
-Sims2Calendar.ResidentialZoning = 0
 Sims2Calendar.AgeControllerGuid = tonumber("2C085A2B", 16)
 Sims2Calendar.AgeTuningTable = tonumber("1000", 16)
 Sims2Calendar.AgeProcessHourEntry = 12
@@ -72,6 +69,11 @@ Sims2Calendar.LiveFields = {
     ["Job Object GUID2"] = true,
     ["School Object GUID 1"] = true,
     ["School Object GUID 2"] = true,
+    ["kEP1 - College Major GUID#1"] = true,
+    ["kEP1 - College Major GUID#2"] = true,
+    ["kEP1 - Current GPA"] = true,
+    ["kEP1 - Current Grade"] = true,
+    ["kEP1 - Semester Info Flags"] = true,
 }
 
 function Sims2Calendar.LivePersonField(nid, index)
@@ -123,7 +125,7 @@ function Sims2Calendar.NeighborName(nid, objectId)
         return name
     end
     local fullName = objectId and Sims2Calendar.Try(function() return GetObjectName(objectId) end)
-    return Sims2Calendar.ShortName(fullName) or ("Sim " .. nid)
+    return Sims2Calendar.ShortName(fullName) or Sims2Calendar.T("sim.fallback", { id = nid })
 end
 
 function Sims2Calendar.SimGuid(nid, objectId)
@@ -269,6 +271,17 @@ function Sims2Calendar.InUniversity(context)
     return context.neighborhoodType == Sims2Calendar.UniversityNeighborhood
 end
 
+function Sims2Calendar.HasPlanned(context, sim, key)
+    local planned = context.planned or {}
+    for index = 1, table.getn(planned) do
+        local event = planned[index]
+        if event.host == sim.nid and Sims2Calendar.TypeKey(event.type) == key then
+            return true
+        end
+    end
+    return false
+end
+
 Sims2Calendar.HostRules = {
     house = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
@@ -289,10 +302,11 @@ Sims2Calendar.HostRules = {
     end,
     graduation = function(sim, context)
         return Sims2Calendar.InUniversity(context) and Sims2Calendar.IsYoungAdult(sim) and
-            Sims2Calendar.FlagSet(sim.semesterFlags, Sims2Calendar.GraduatedFlag)
+            Sims2Calendar.FlagSet(sim.semesterFlags, Sims2Calendar.GraduatedFlag) and
+            not Sims2Calendar.HasPlanned(context, sim, "graduation")
     end,
     toga = function(sim, context)
-        return context.zoning == Sims2Calendar.FraternityZoning
+        return context.zoning == Sims2Calendar.LotType.Fraternity
     end,
     building = function(sim, context)
         return context.apartment and Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen)
@@ -302,7 +316,7 @@ Sims2Calendar.HostRules = {
     end,
     newYear = function(sim, context)
         return Sims2Calendar.IsAtLeast(sim, Sims2Calendar.Ages.teen) and
-            context.zoning ~= Sims2Calendar.DormZoning and context.zoning ~= Sims2Calendar.FraternityZoning
+            context.zoning ~= Sims2Calendar.LotType.Dorm and context.zoning ~= Sims2Calendar.LotType.Fraternity
     end,
 }
 
@@ -369,10 +383,12 @@ end
 function Sims2Calendar.LotProblem()
     local lot = Sims2Calendar.Global("Current House")
     if not lot or lot <= 0 then
-        return "The calendar only opens on a home lot."
+        return Sims2Calendar.T("problem.notHome")
     end
-    if Sims2Calendar.Global("Lot Zoning") ~= Sims2Calendar.ResidentialZoning and not Sims2Calendar.IsApartment(lot) then
-        return "The calendar only works on residential lots for now."
+    local zoning = Sims2Calendar.Global("Lot Zoning")
+    if zoning ~= Sims2Calendar.LotType.Residential and zoning ~= Sims2Calendar.LotType.Dorm and
+        zoning ~= Sims2Calendar.LotType.Fraternity and not Sims2Calendar.IsApartment(lot) then
+        return Sims2Calendar.T("problem.notResidential")
     end
     return nil
 end

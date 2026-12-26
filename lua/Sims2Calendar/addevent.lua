@@ -14,12 +14,12 @@ end
 function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     local view = Sims2Calendar.NewView()
     local host = sims[choice.host]
-    view:Text("title", "Add event for " .. Sims2Calendar.DayName(day))
+    view:Text("title", Sims2Calendar.T("addEvent.titleFor", { day = Sims2Calendar.DayName(day) }))
     local fixed = choice.type and Sims2Calendar.FixedHourFor(choice.type)
     local clock12 = not Sims2Calendar.Clock24()
     if clock12 then
         view:Number("eventHour", math.mod(choice.hour + 11, 12) + 1)
-        view:Text("eventAmPm", choice.hour >= 12 and "PM" or "AM")
+        view:Text("eventAmPm", choice.hour >= 12 and Sims2Calendar.T("clock.pm") or Sims2Calendar.T("clock.am"))
     else
         view:Number("eventHour", choice.hour)
     end
@@ -46,7 +46,7 @@ function Sims2Calendar.BuildAddEventView(day, sims, choice, context)
     end
 
     local allowed = Sims2Calendar.HostTypes(host, context)
-    view:Text("type", choice.type and Sims2Calendar.TypeName(choice.type) or "None available")
+    view:Text("type", choice.type and Sims2Calendar.TypeName(choice.type) or Sims2Calendar.T("addEvent.noneAvailable"))
     view:Show("previousType", table.getn(allowed) > 1)
     view:Show("nextType", table.getn(allowed) > 1)
     view:Show("save", choice.type ~= nil and not choice.noTime)
@@ -84,12 +84,13 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour, slots)
     end
 
     if table.getn(sims) == 0 then
-        Sims2Calendar.Notify("No Sims were found in this household")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.noSims"))
         return false
     end
     local context = Sims2Calendar.NewHostContext(today, day, sims, simTemp)
     context.firstHour = firstHour
     context.slots = slots or {}
+    context.planned = Sims2Calendar.LoadEvents(today)
     local freeHour = math.max(Sims2Calendar.DefaultEventHour, firstHour)
     local host = Sims2Calendar.FirstHost(context) or 1
     local choice = {
@@ -103,8 +104,19 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour, slots)
     local function HourLimits()
         return math.max(firstHour, Sims2Calendar.EarliestHourFor(choice.type)), Sims2Calendar.LatestHourFor(choice.type)
     end
+    local function HostSlots()
+        local slots = {}
+        for index = 1, table.getn(context.slots) do
+            table.insert(slots, context.slots[index])
+        end
+        local busy = Sims2Calendar.Mode().BusySlots(day, sims[choice.host].nid)
+        for index = 1, table.getn(busy) do
+            table.insert(slots, busy[index])
+        end
+        return slots
+    end
     local function FitTime(target, direction)
-        local times = Sims2Calendar.FreeTimes(context.slots, choice.type, firstHour)
+        local times = Sims2Calendar.FreeTimes(HostSlots(), choice.type, firstHour)
         local count = table.getn(times)
         if count == 0 then
             return nil
@@ -245,7 +257,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour, slots)
         OnOpen = function(window)
             local missing = ShowThumbnails(window)
             if missing then
-                Sims2Calendar.Notify("Could not show a Sim's thumbnail. " .. missing)
+                Sims2Calendar.Notify(Sims2Calendar.T("notify.thumbnailFailed", { problem = missing }))
             end
             ApplyFixedHour()
             Sims2Calendar.BuildAddEventView(day, sims, choice, context):Apply(window)
@@ -318,7 +330,7 @@ function Sims2Calendar.AddEventFlow(today, day, firstHour, slots)
     })
     Sims2Calendar.ResumeGame(paused)
     if not ok then
-        Sims2Calendar.Notify("The Add Event window could not open: " .. tostring(problem))
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.addEventFailed", { problem = tostring(problem) }))
     end
     return saved
 end

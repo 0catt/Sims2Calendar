@@ -84,7 +84,7 @@ function Sims2Calendar.DaysText(days)
     local names = {}
     for weekday = 0, 6 do
         if Sims2Calendar.FlagSet(days, weekday + 1) then
-            table.insert(names, string.sub(Sims2Calendar.WeekdayNames[weekday], 1, 3))
+            table.insert(names, string.sub(Sims2Calendar.WeekdayIds[weekday], 1, 3))
         end
     end
     return table.concat(names, " ")
@@ -224,7 +224,7 @@ function Sims2Calendar.ReportForecast(add)
     for day = 0, Sims2Calendar.SimDays - 1 do
         local entry = forecast[day]
         local info = Sims2Calendar.DayAt(state.today, day)
-        add("day +" .. day .. " " .. Sims2Calendar.SeasonNames[info.season] .. " (average daily temperature " ..
+        add("day +" .. day .. " " .. Sims2Calendar.SeasonIds[info.season] .. " (average daily temperature " ..
             entry.daily .. "): clear " .. percent(entry, 0) .. ", snow " .. percent(entry, 1) .. ", rain " ..
             percent(entry, 2) .. ", hail " .. percent(entry, 3) .. " -> " .. Sims2Calendar.ForecastText(entry) ..
             ", torrential on " .. entry.storms .. " of " .. entry[2] .. " rainy runs")
@@ -286,6 +286,78 @@ function Sims2Calendar.ReportController(add)
     end
 end
 
+function Sims2Calendar.GuidText(guid)
+    if type(guid) ~= "number" then
+        return tostring(guid)
+    end
+    return string.format("%04X%04X", math.floor(guid / 65536), math.mod(guid, 65536))
+end
+
+function Sims2Calendar.SavedPersonField(nid, field)
+    local index = PersonData[field]
+    return index and Sims2Calendar.Try(function() return GetNeighborPersonData(nid, index) end)
+end
+
+function Sims2Calendar.ReportUniversity(add)
+    if not Sims2Calendar.InUniversityNeighborhood() then
+        add("not in a university neighborhood")
+        return
+    end
+    local plan = Sims2Calendar.uniPlan
+    add("neighborhood type " .. tostring(Sims2Calendar.Global("Neighborhood Type")) .. ", lot zoning " ..
+        tostring(Sims2Calendar.Global("Lot Zoning")) .. ", calendar mode " ..
+        tostring(Sims2Calendar.calendarMode == Sims2Calendar.UniversityCalendar and "university" or (Sims2Calendar.calendarMode and "residential" or "not opened yet")) ..
+        ", shown student " .. tostring(plan and plan.student and plan.student.nid) .. ", hour " ..
+        tostring(Sims2Calendar.Global("Hour")))
+    local members = Sims2Calendar.FamilyMembers(Sims2Calendar.Global("Current Family"))
+    for index = 1, table.getn(members) do
+        local nid = members[index]
+        local name = tostring(Sims2Calendar.SimName(nid)) .. " (" .. nid .. ")"
+        local student = Sims2Calendar.ReadStudent(nid)
+        if not student then
+            add(name .. ": not a student (young adult " ..
+                tostring(Sims2Calendar.SemesterValue(nid, "kEP1 - Young Adult( 0=no, 1=yes )")) .. ", semester " ..
+                tostring(Sims2Calendar.SemesterValue(nid, "kEP1 - College Semester")) .. ")")
+        else
+            local flags = Sims2Calendar.PersonField(nid, "kEP1 - Semester Info Flags")
+            local todayCard = Sims2Calendar.SemesterTodayCard(student.timeLeft, Sims2Calendar.Global("Hour") or 0)
+            add(name .. ": semester " .. student.semester .. ", time left " .. student.timeLeft .. " h, today card " ..
+                todayCard .. " of " .. Sims2Calendar.SemesterDays .. ", flags " .. tostring(flags) .. " [" ..
+                Sims2Calendar.SetFlags(flags) .. "], graduated " ..
+                tostring(Sims2Calendar.FlagSet(flags, Sims2Calendar.GraduatedFlag)))
+            add("  GPA " .. tostring(Sims2Calendar.PersonField(nid, "kEP1 - Current GPA")) .. " (" ..
+                tostring(Sims2Calendar.GpaText(nid)) .. "), running grade " ..
+                tostring(Sims2Calendar.PersonField(nid, "kEP1 - Current Grade")))
+            local major = Sims2Calendar.ReadMajor(nid)
+            add("  major " .. Sims2Calendar.GuidText(major) .. " " .. tostring(Sims2Calendar.MajorName(major)) ..
+                ", live GUID parts " .. tostring(Sims2Calendar.PersonField(nid, "kEP1 - College Major GUID#1")) .. "/" ..
+                tostring(Sims2Calendar.PersonField(nid, "kEP1 - College Major GUID#2")) .. ", saved GUID parts " ..
+                tostring(Sims2Calendar.SavedPersonField(nid, "kEP1 - College Major GUID#1")) .. "/" ..
+                tostring(Sims2Calendar.SavedPersonField(nid, "kEP1 - College Major GUID#2")))
+            local exam = todayCard == Sims2Calendar.SemesterDays
+            local examHour = math.mod((Sims2Calendar.Global("Hour") or 0) + math.max(student.timeLeft, 0), 24)
+            add("  today: subject " .. tostring(Sims2Calendar.ClassSubject(major, student.semester, exam)) ..
+                ", hours " .. tostring(Sims2Calendar.ClassHours(major, student.semester, exam)) ..
+                ", exam at " .. Sims2Calendar.HourText(examHour, 0))
+            local grades = Sims2Calendar.StudentGrades(nid)
+            local parts = {}
+            for item = 1, table.getn(grades) do
+                parts[item] = tostring(grades[item])
+            end
+            add("  grade token: " .. (table.getn(parts) > 0 and table.concat(parts, ", ") or "none"))
+            local bySemester = Sims2Calendar.SemesterGrades(nid, student.semester)
+            for semester = 1, Sims2Calendar.LastSemester do
+                local grade = bySemester[semester]
+                if grade then
+                    local result = Sims2Calendar.GradeResult(major, grade)
+                    add("  semester " .. semester .. ": grade " .. grade .. " = " .. tostring(result.letter) ..
+                        ", grant " .. tostring(result.money) .. ", dean's list " .. tostring(result.deansList))
+                end
+            end
+        end
+    end
+end
+
 function Sims2Calendar.Report()
     local lines = { "===== calendar report =====" }
     Sims2Calendar.ReportSection(lines, "Versions", Sims2Calendar.ReportVersions)
@@ -293,6 +365,7 @@ function Sims2Calendar.Report()
     Sims2Calendar.ReportSection(lines, "Settings", Sims2Calendar.ReportSettings)
     Sims2Calendar.ReportSection(lines, "Household", Sims2Calendar.ReportHousehold)
     Sims2Calendar.ReportSection(lines, "Jobs and school", Sims2Calendar.ReportJobs)
+    Sims2Calendar.ReportSection(lines, "University", Sims2Calendar.ReportUniversity)
     Sims2Calendar.ReportSection(lines, "Weather", Sims2Calendar.ReportWeather)
     Sims2Calendar.ReportSection(lines, "Weather forecast", Sims2Calendar.ReportForecast)
     Sims2Calendar.ReportSection(lines, "Events", Sims2Calendar.ReportEvents)
@@ -301,11 +374,11 @@ function Sims2Calendar.Report()
     table.insert(lines, "===== end of report =====")
     local text = table.concat(lines, "\n")
     if Sims2Calendar.AppendLog(Sims2Calendar.LogPath, text) then
-        Sims2Calendar.Notify("Report saved in Lua\\Sims2Calendar\\logs\\calendar.log")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.reportSaved", { path = "Lua\\Sims2Calendar\\logs\\calendar.log" }))
     elseif Sims2Calendar.AppendLog(Sims2Calendar.FallbackLogPath, text) then
-        Sims2Calendar.Notify("Report saved in Logs\\Sims2Calendar.log")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.reportSaved", { path = "Logs\\Sims2Calendar.log" }))
     else
-        Sims2Calendar.Notify("The report could not be saved.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.reportFailed"))
     end
 end
 
@@ -334,7 +407,7 @@ function Sims2Calendar.Reset()
     Sims2Calendar.SafeSync()
     local controller = Sims2Calendar.FindController()
     local request = controller and GetObjectAttribute(controller, Sims2Calendar.Attr.Request)
-    Sims2Calendar.Notify("Calendar was reset. Controller request: " .. tostring(request or "no controller on this lot"))
+    Sims2Calendar.Notify(Sims2Calendar.T("notify.calendarReset", { request = tostring(request or "no controller on this lot") }))
 end
 
 function Sims2Calendar.ClearNextVacation(family, refunded)
@@ -351,7 +424,7 @@ function Sims2Calendar.ClearNextVacation(family, refunded)
                 Sims2Calendar.ClearNextVacation(family, refunded + Sims2Calendar.VacationPrice(event.honeymoon))
             end)
             if not started then
-                Sims2Calendar.Notify("Not every honeymoon was refunded: " .. tostring(problem))
+                Sims2Calendar.Notify(Sims2Calendar.T("notify.honeymoonsNotRefunded", { problem = tostring(problem) }))
             end
             return
         end
@@ -369,21 +442,21 @@ function Sims2Calendar.ClearNextVacation(family, refunded)
                 Sims2Calendar.ClearNextVacation(family, refunded + Sims2Calendar.VacationPrice(vacation))
             end)
             if not started then
-                Sims2Calendar.Notify("Not every vacation was removed: " .. tostring(problem))
+                Sims2Calendar.Notify(Sims2Calendar.T("notify.vacationsNotRemoved", { problem = tostring(problem) }))
             end
             return
         end
     end
-    local text = "The calendar was cleared. §" .. refunded .. " was refunded."
+    local text = Sims2Calendar.T("notify.calendarCleared", { amount = refunded })
     if leaving > 0 then
-        text = text .. " The vacation that leaves today was kept."
+        text = text .. " " .. Sims2Calendar.T("notify.vacationKept")
     end
     Sims2Calendar.Notify(text)
 end
 
 function Sims2Calendar.Clear()
     if Sims2Calendar.guestPick or Sims2Calendar.vacationBook then
-        Sims2Calendar.Notify("The calendar is busy. Try again in a moment, or use calendarreset first.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.calendarBusy"))
         return
     end
     if not Sims2UI.Confirm("Clear Calendar",
@@ -429,3 +502,13 @@ RegisterCheat("calendarclear", "calendarclear: Removes all planned events and va
     function()
         Sims2Calendar.RunOnLot(Sims2Calendar.Clear)
     end)
+
+function Sims2Calendar.SetFlags(value)
+    local set = {}
+    for flag = 1, 16 do
+        if Sims2Calendar.FlagSet(value, flag) then
+            set[table.getn(set) + 1] = tostring(flag)
+        end
+    end
+    return table.concat(set, ",")
+end

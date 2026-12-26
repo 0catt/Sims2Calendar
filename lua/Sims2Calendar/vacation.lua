@@ -14,21 +14,25 @@ Sims2Calendar.VacationStartHour = 8
 Sims2Calendar.VacationReminderHour = 9
 Sims2Calendar.VacationFields = { "hood", "lot", "priceDiv", "priceMod", "length", "nanny", "family", "reminded", "handedOff"}
 Sims2Calendar.VacationDestinations = {
-    [5] = { key = "farEast", name = "Far East", icon = "{7f61d765,00000001}" },
-    [6] = { key = "mountains", name = "Mountains", icon = "{7fb537fe,00000001}" },
-    [7] = { key = "island", name = "Island", icon = "{7ff23508,00000001}" },
+    [5] = { key = "farEast", icon = "{7f61d765,00000001}" },
+    [6] = { key = "mountains", icon = "{7fb537fe,00000001}" },
+    [7] = { key = "island", icon = "{7ff23508,00000001}" },
 }
+
+function Sims2Calendar.VacationPlaceName(destination)
+    return Sims2Calendar.T("vacation.place." .. destination.key)
+end
 
 function Sims2Calendar.VacationLotName(vacation)
     if vacation.lot == 0 then
-        return "Lot chosen on arrival"
+        return Sims2Calendar.T("vacation.lotOnArrival")
     end
     local hood = Sims2Calendar.Try(function() return Neighborhood.new() end)
     local lotName = hood and Sims2Calendar.Try(function() return hood:getLotName(vacation.lot) end)
     if type(lotName) == "string" and lotName ~= "" then
         return lotName
     end
-    return "Lot " .. vacation.lot
+    return Sims2Calendar.T("vacation.lotNumber", { lot = vacation.lot })
 end
 
 Sims2Calendar.VacationHoodNames = { "asia", "mountains", "tropics" }
@@ -145,8 +149,8 @@ function Sims2Calendar.AddVacation(today, vacation)
 end
 
 function Sims2Calendar.RemindVacation(vacation)
-    Sims2Calendar.Notify((vacation.bookerName or "Your Sims") .. "'s vacation starts tomorrow at " ..
-        Sims2Calendar.VacationStartHour .. ":00.")
+    Sims2Calendar.Notify(Sims2Calendar.T("notify.vacationTomorrow", { name = vacation.bookerName or Sims2Calendar.T("vacation.yourSims"),
+        time = Sims2Calendar.HourText(Sims2Calendar.VacationStartHour, 0) }))
     vacation.reminded = 1
     Sims2Calendar.SaveVacation(vacation)
 end
@@ -292,8 +296,8 @@ end
 --- cases when the handoff, eg: booker is not on the lot.
 function Sims2Calendar.MissVacation(today, vacation)
     local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
-        Sims2Calendar.Notify(tostring(vacation.bookerName) .. "'s vacation was missed, so §" ..
-            Sims2Calendar.VacationPrice(vacation) .. " was refunded.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.vacationMissed", { name = tostring(vacation.bookerName),
+            price = Sims2Calendar.VacationPrice(vacation) }))
     end)
     if not started then
         Sims2Calendar.Log("vacation: missed, the refund will be tried again: " .. tostring(problem))
@@ -302,9 +306,8 @@ end
 
 function Sims2Calendar.ReplaceVacation(today, vacation)
     local started, problem = Sims2Calendar.CancelVacation(today, vacation, function()
-        Sims2Calendar.Notify("Another vacation was booked by phone for the same day, so " ..
-            tostring(vacation.bookerName) .. "'s vacation from the calendar was cancelled and §" ..
-            Sims2Calendar.VacationPrice(vacation) .. " was refunded.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.vacationReplaced", { name = tostring(vacation.bookerName),
+            price = Sims2Calendar.VacationPrice(vacation) }))
     end)
     if not started then
         Sims2Calendar.Log("vacation: booked by phone too, the refund will be tried again: " .. tostring(problem))
@@ -325,7 +328,7 @@ function Sims2Calendar.WatchHoneymoon()
     end
     if table.getn(Sims2Calendar.ObjectIds(Sims2Calendar.HoneymoonPhoneGuid)) > 0 then
         Sims2Calendar.honeymoonWaiting = nil
-        Sims2Calendar.Notify("Congratulations on the Wedding! The shuttle to take you to your honeymoon is on its way.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.honeymoonShuttle"))
     end
 end
 

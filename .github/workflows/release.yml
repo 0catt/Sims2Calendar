@@ -36,6 +36,8 @@ jobs:
           Copy-Item lua/Sims2Calendar/*.lua "$stage/Lua/Sims2Calendar/"
           New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/weather" | Out-Null
           Copy-Item lua/Sims2Calendar/weather/*.lua "$stage/Lua/Sims2Calendar/weather/"
+          New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/lang" | Out-Null
+          Copy-Item lua/Sims2Calendar/lang/*.xml "$stage/Lua/Sims2Calendar/lang/"
           Copy-Item assets/*.png "$stage/Lua/Sims2Calendar/assets/"
           New-Item -ItemType Directory -Force "$stage/Lua/Sims2Calendar/assets/icon_cards" | Out-Null
           Copy-Item assets/icon_cards/*.png "$stage/Lua/Sims2Calendar/assets/icon_cards/"

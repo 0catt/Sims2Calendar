@@ -235,15 +235,15 @@ end
 function Sims2Calendar.BookVacation(bookerNid, done, honeymoon)
     if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
-        return false, "the calendar controller is busy."
+        return false, Sims2Calendar.T("problem.controllerBusy")
     end
     local bookerObject = Sims2Calendar.Try(function() return Neighbor.new(bookerNid):GetObjectID() end)
     if type(bookerObject) ~= "number" or bookerObject <= 0 then
-        return false, Sims2Calendar.SimName(bookerNid) .. " is not on this lot."
+        return false, Sims2Calendar.T("problem.notOnLot", { name = Sims2Calendar.SimName(bookerNid) })
     end
     local controller = Sims2Calendar.Controller()
     if not controller then
-        return false, "could not create the calendar controller. Is sims2calendar.package installed?"
+        return false, Sims2Calendar.T("problem.noController")
     end
     local family = Sims2Calendar.PersonField(bookerNid, "family number") or Sims2Calendar.Global("Current Family")
     Sims2Calendar.ClearVacation(controller)
@@ -259,7 +259,7 @@ end
 function Sims2Calendar.RefundVacation(today, vacation, done)
     if Sims2Calendar.guestPick or Sims2Calendar.vacationBook or --checks if the controller is "free"
         (Sims2Calendar.pending and Sims2Calendar.pending.waitingResult) then
-        return false, "the calendar controller is busy, try again in a moment."
+        return false, Sims2Calendar.T("problem.controllerBusyRetry")
     end
     local simObject = nil
     local members = Sims2Calendar.FamilyMembers(today.family)
@@ -271,11 +271,11 @@ function Sims2Calendar.RefundVacation(today, vacation, done)
         end
     end
     if not simObject then
-        return false, "nobody from the household is on the lot."
+        return false, Sims2Calendar.T("problem.nobodyOnLot")
     end
     local controller = Sims2Calendar.Controller()
     if not controller then
-        return false, "could not create the calendar controller. Is sims2calendar.package installed?"
+        return false, Sims2Calendar.T("problem.noController")
     end
     local attr = Sims2Calendar.Attr
     Sims2Calendar.ClearVacation(controller)
@@ -394,18 +394,18 @@ function Sims2Calendar.StartWatching()
         if not ok then
             Sims2Calendar.guestPick = nil
             Sims2Calendar.vacationBook = nil
-            Sims2Calendar.Notify("The calendar controller failed: " .. tostring(problem))
+            Sims2Calendar.Notify(Sims2Calendar.T("notify.controllerFailed", { problem = tostring(problem) }))
         end
     end, 0)
 end
 
 function Sims2Calendar.PickGuests(hostNid, eventType, household, done)
     if Sims2Calendar.guestPick then
-        return false, "a guest list is already open."
+        return false, Sims2Calendar.T("problem.guestListOpen")
     end
     local controller = Sims2Calendar.Controller()
     if not controller then
-        return false, "could not create the calendar controller. Is sims2calendar.package installed?"
+        return false, Sims2Calendar.T("problem.noController")
     end
     local fiance = nil
     if Sims2Calendar.TypeKey(eventType) == "wedding" then

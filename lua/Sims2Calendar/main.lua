@@ -9,6 +9,7 @@ function Sims2Calendar.OpenFromGame(showProblem)
             end
             return
         end
+        Sims2Calendar.uniStudentChoice = nil
         Sims2Calendar.OpenCalendar()
     end)
 end
@@ -27,7 +28,7 @@ function Sims2Calendar.UpdateBarButton()
     if not ok then
         return
     end
-    if Sims2UI.SetBarButton("calendar", { enabled = problem == nil }) then
+    if Sims2UI.SetBarButton("calendar", { enabled = problem == nil, tip = Sims2Calendar.T("bar.calendar") }) then
         Sims2Calendar.barChecked = true
     end
 end
@@ -89,7 +90,8 @@ function Sims2Calendar.FinishLotLoad()
     end
     Sims2Calendar.lotLoading = nil
     Sims2Calendar.loadedLot = Sims2Calendar.Global("Current House")
-    Sims2Calendar.Log("lot loaded: lot " .. tostring(Sims2Calendar.loadedLot) .. ", family " .. family)
+    Sims2Calendar.Log("lot loaded: lot " .. tostring(Sims2Calendar.loadedLot) .. ", family " .. family ..
+        ", zoning " .. tostring(Sims2Calendar.Global("Lot Zoning")))
     Sims2Calendar.SafeSync()
     if Sims2Calendar.QueueSeasonCheck then
         pcall(Sims2Calendar.QueueSeasonCheck)

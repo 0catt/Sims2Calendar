@@ -6,6 +6,8 @@ Sims2Calendar.PartyKinds = {
     Wedding = 2,
     Anniversary = 3,
     Sports = 4,
+    Graduation = 5,
+    Toga = 6,
     Building = 8,
     NewYear = 100,
 }
@@ -25,19 +27,19 @@ local kinds = Sims2Calendar.PartyKinds
 local titles = Sims2Calendar.GuestTitles
 
 Sims2Calendar.Types = {
-    house = { number = 1, name = "House Party", partyKind = kinds.House, gamePartyType = 0, guestTitle = titles.House },
-    wedding = { number = 2, name = "Wedding", cardName = "Wedding Party", icon = 2, hours = { 7, 21 }, partyKind = kinds.Wedding, gamePartyType = 2,
+    house = { number = 1, partyKind = kinds.House, gamePartyType = 0, guestTitle = titles.House },
+    wedding = { number = 2, icon = 2, hours = { 7, 21 }, partyKind = kinds.Wedding, gamePartyType = 2,
         guestTitle = titles.Wedding, plannedHostOnly = true },
-    anniversary = { number = 3, name = "Golden Anniversary", shortName = "Anniversary", cardName = "Anniversary Party", icon = 3,
+    anniversary = { number = 3, icon = 3,
         partyKind = kinds.Anniversary, gamePartyType = 3, guestTitle = titles.Anniversary, plannedHostOnly = true },
-    birthday = { number = 4, name = "Birthday", cardName = "Birthday Party", icon = 4, partyKind = kinds.Birthday, gamePartyType = 1,
+    birthday = { number = 4, icon = 4, partyKind = kinds.Birthday, gamePartyType = 1,
         guestTitle = titles.Birthday },
-    graduation = { number = 5, name = "Graduation", cardName = "Graduation Party", guestTitle = titles.Graduation },
-    toga = { number = 6, name = "Toga Party", guestTitle = titles.Toga },
-    sports = { number = 7, name = "Sports Party", partyKind = kinds.Sports, gamePartyType = 4, guestTitle = titles.Sports },
-    newYear = { number = 8, name = "New Year's Bash", shortName = "New Year's", fixedHour = 20, callHour = 18,
+    graduation = { number = 5, partyKind = kinds.Graduation, gamePartyType = 5, guestTitle = titles.Graduation },
+    toga = { number = 6, partyKind = kinds.Toga, gamePartyType = 6, guestTitle = titles.Toga },
+    sports = { number = 7, partyKind = kinds.Sports, gamePartyType = 4, guestTitle = titles.Sports },
+    newYear = { number = 8, fixedHour = 20, callHour = 18,
         latestCallHour = 21, slotHour = 19, slotMinute = 30, partyKind = kinds.NewYear, guestTitle = titles.NewYear },
-    building = { number = 9, name = "Building Party", shortName = "Building", partyKind = kinds.Building,
+    building = { number = 9, partyKind = kinds.Building,
         gamePartyType = 8, noGuests = true, apartmentOnly = true },
 }
 
@@ -64,7 +66,10 @@ end
 
 function Sims2Calendar.TypeName(number)
     local info = Sims2Calendar.TypeList[number]
-    return info and info.name or "event"
+    if info then
+        return Sims2Calendar.T("event." .. info.key)
+    end
+    return Sims2Calendar.T("event.fallback")
 end
 
 function Sims2Calendar.TypeCount()
@@ -117,10 +122,11 @@ function Sims2Calendar.EncodeEvent(event)
     local text = event.hour .. "|" .. event.type .. "|" .. table.concat(event.celebrants or { event.celebrant }, ",") ..
         "|" .. table.concat(event.guests or {}, ",") .. "|" .. (event.minute or 0)
     local trip = event.honeymoon
+    local tripText = ""
     if trip then
-        text = text .. "|" .. table.concat({ trip.hood, trip.lot, trip.priceDiv, trip.priceMod, trip.length }, ",")
+        tripText = table.concat({ trip.hood, trip.lot, trip.priceDiv, trip.priceMod, trip.length }, ",")
     end
-    return text
+    return text .. "|" .. tripText .. "|" .. tostring(event.plannedFamily or event.family)
 end
 
 function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
@@ -142,6 +148,7 @@ function Sims2Calendar.DecodeEvent(family, host, dayNumber, value)
     local celebrant = celebrants[1]
     return {
         family = family,
+        plannedFamily = tonumber(fields[7] or "") or family,
         dayNumber = dayNumber,
         hour = hour,
         minute = tonumber(fields[5] or "") or 0,
@@ -202,6 +209,28 @@ end
 
 function Sims2Calendar.LoadEvents(today)
     local events = {}
+    local all = Sims2Calendar.LoadAllEvents(today)
+    for index = 1, table.getn(all) do
+        if all[index].plannedFamily == today.family then
+            table.insert(events, all[index])
+        end
+    end
+    return events
+end
+
+function Sims2Calendar.MovedEvents(today)
+    local events = {}
+    local all = Sims2Calendar.LoadAllEvents(today)
+    for index = 1, table.getn(all) do
+        if all[index].plannedFamily ~= today.family then
+            table.insert(events, all[index])
+        end
+    end
+    return events
+end
+
+function Sims2Calendar.LoadAllEvents(today)
+    local events = {}
     local members = Sims2Calendar.FamilyMembers(today.family)
     for index = 1, table.getn(members) do
         local nid = members[index]
@@ -234,6 +263,18 @@ function Sims2Calendar.RemoveEvent(today, event)
     Sims2Calendar.SaveHostDay(data, event.dayNumber, kept)
 end
 
+function Sims2Calendar.CancelMovedEvents(today)
+    local moved = Sims2Calendar.MovedEvents(today)
+    for index = 1, table.getn(moved) do
+        local event = moved[index]
+        Sims2Calendar.RemoveEvent(today, event)
+        Sims2Calendar.Log("cancelled " .. Sims2Calendar.EventName(event) .. " by " .. tostring(event.hostName) ..
+            ", it was planned in household " .. tostring(event.plannedFamily))
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.hostMoved", { event = Sims2Calendar.EventName(event),
+            host = tostring(event.hostName), time = Sims2Calendar.HourText(event.hour, event.minute) }))
+    end
+end
+
 function Sims2Calendar.DropEvent(today, event, done)
     if not event.honeymoon then
         Sims2Calendar.RemoveEvent(today, event)
@@ -242,7 +283,7 @@ function Sims2Calendar.DropEvent(today, event, done)
     end
     return Sims2Calendar.RefundVacation(today, event.honeymoon, function()
         Sims2Calendar.RemoveEvent(today, event)
-        done(" The honeymoon was refunded.")
+        done(" " .. Sims2Calendar.T("notify.honeymoonRefunded"))
     end)
 end
 
@@ -391,5 +432,8 @@ end
 
 function Sims2Calendar.CardName(eventType)
     local info = Sims2Calendar.TypeInfo(eventType)
-    return info and (info.cardName or info.name) or "Party"
+    if info then
+        return Sims2Calendar.T("eventCard." .. info.key)
+    end
+    return Sims2Calendar.T("eventCard.fallback")
 end

@@ -14,18 +14,30 @@ Sims2Calendar.WeatherImages = {
     [Sims2Calendar.WeatherKinds.Hail] = "{7f609690,00000003}",
 }
 
-Sims2Calendar.WeatherNames = {
-    [Sims2Calendar.WeatherKinds.None] = "Clear Skies",
-    [Sims2Calendar.WeatherKinds.Snow] = "Snowing",
-    [Sims2Calendar.WeatherKinds.Rain] = "Raining",
-    [Sims2Calendar.WeatherKinds.Hail] = "Hail",
+Sims2Calendar.WeatherIds = {
+    [Sims2Calendar.WeatherKinds.None] = "clear",
+    [Sims2Calendar.WeatherKinds.Snow] = "snow",
+    [Sims2Calendar.WeatherKinds.Rain] = "rain",
+    [Sims2Calendar.WeatherKinds.Hail] = "hail",
 }
 
-Sims2Calendar.IntensityNames = {
-    [Sims2Calendar.WeatherKinds.Rain] = { [1] = "Light Rain", [2] = "Heavy Rain", [3] = "Torrential Rain" },
-    [Sims2Calendar.WeatherKinds.Snow] = { [1] = "Light Snow", [2] = "Heavy Snow" },
-    [Sims2Calendar.WeatherKinds.Hail] = { [1] = "Light Hail", [2] = "Heavy Hail" },
+Sims2Calendar.IntensityIds = {
+    [Sims2Calendar.WeatherKinds.Rain] = { [1] = "light", [2] = "heavy", [3] = "torrential" },
+    [Sims2Calendar.WeatherKinds.Snow] = { [1] = "light", [2] = "heavy" },
+    [Sims2Calendar.WeatherKinds.Hail] = { [1] = "light", [2] = "heavy" },
 }
+
+function Sims2Calendar.WeatherKindName(kind)
+    return Sims2Calendar.T("weather." .. tostring(Sims2Calendar.WeatherIds[kind]))
+end
+
+function Sims2Calendar.IntensityName(kind, intensity)
+    local ids = Sims2Calendar.IntensityIds[kind]
+    if ids and ids[intensity] then
+        return Sims2Calendar.T("weather." .. Sims2Calendar.WeatherIds[kind] .. "." .. ids[intensity])
+    end
+    return nil
+end
 
 Sims2Calendar.WeatherHeaderImages = {
     sunny = "{499db772,ca1e5054}",
@@ -142,11 +154,7 @@ function Sims2Calendar.ReadWeather()
 end
 
 function Sims2Calendar.WeatherName(weather)
-    local names = Sims2Calendar.IntensityNames[weather.kind]
-    if names and names[weather.intensity] then
-        return names[weather.intensity]
-    end
-    return Sims2Calendar.WeatherNames[weather.kind]
+    return Sims2Calendar.IntensityName(weather.kind, weather.intensity) or Sims2Calendar.WeatherKindName(weather.kind)
 end
 
 function Sims2Calendar.WeatherIcon(weather)
@@ -173,13 +181,13 @@ function Sims2Calendar.ForecastText(entry)
         return text
     end
     if entry.knownFrom then
-        text = text .. " from " .. Sims2Calendar.ClockText(entry.knownFrom)
+        text = Sims2Calendar.T("weather.from", { weather = text, time = Sims2Calendar.ClockText(entry.knownFrom) })
     end
-    return text .. " (" .. entry.chance .. "%)"
+    return Sims2Calendar.T("weather.withChance", { weather = text, chance = entry.chance })
 end
 
 function Sims2Calendar.ForecastTip(entry)
-    return Sims2Calendar.Tooltip("Weather Forecast", Sims2Calendar.ForecastText(entry))
+    return Sims2Calendar.Tooltip(Sims2Calendar.T("tip.weatherForecast"), Sims2Calendar.ForecastText(entry))
 end
 
 function Sims2Calendar.CurrentWeather()
@@ -217,19 +225,24 @@ function Sims2Calendar.CurrentTemperature()
 end
 
 Sims2Calendar.TemperatureRanges = {
-    { below = -50, name = "Freezing", image = "{499db772,dafe0137}" },
-    { below = -25, name = "Cold", image = "{499db772,dafe0140}" },
-    { below = 25, name = "Comfortable", image = "{499db772,dafe0366}" },
-    { below = 50, name = "Hot", image = "{499db772,dafe0141}" },
-    { name = "Very Hot", image = "{499db772,dafe0142}" },
+    { below = -50, id = "freezing", image = "{499db772,dafe0137}" },
+    { below = -25, id = "cold", image = "{499db772,dafe0140}" },
+    { below = 25, id = "comfortable", image = "{499db772,dafe0366}" },
+    { below = 50, id = "hot", image = "{499db772,dafe0141}" },
+    { id = "veryHot", image = "{499db772,dafe0142}" },
 }
 
-Sims2Calendar.DayBlockNames = { "Night", "Morning", "Afternoon", "Evening" }
-Sims2Calendar.ChanceNouns = {
-    [Sims2Calendar.WeatherKinds.Snow] = "snow",
-    [Sims2Calendar.WeatherKinds.Rain] = "rain",
-    [Sims2Calendar.WeatherKinds.Hail] = "hail",
-}
+Sims2Calendar.DayBlockIds = { "night", "morning", "afternoon", "evening" }
+Sims2Calendar.DayBlockCount = 4
+
+function Sims2Calendar.DayBlockName(index)
+    return Sims2Calendar.T("weather.block." .. tostring(Sims2Calendar.DayBlockIds[index]))
+end
+
+function Sims2Calendar.TemperatureName(band)
+    local range = Sims2Calendar.TemperatureRanges[band]
+    return Sims2Calendar.T("temperature." .. tostring(range and range.id))
+end
 
 function Sims2Calendar.TemperatureBand(temperature)
     local ranges = Sims2Calendar.TemperatureRanges
@@ -249,5 +262,5 @@ function Sims2Calendar.TemperatureForecastText(entry)
     if not likely then
         return nil
     end
-    return Sims2Calendar.TemperatureRanges[likely.band].name .. " (" .. likely.chance .. "%)"
+    return Sims2Calendar.T("weather.withChance", { weather = Sims2Calendar.TemperatureName(likely.band), chance = likely.chance })
 end

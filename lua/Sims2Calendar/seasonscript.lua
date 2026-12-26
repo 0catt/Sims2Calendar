@@ -60,16 +60,16 @@ end
 
 function Sims2Calendar.SeasonPlan(today)
     if today.held then
-        return nil, "the season is set to last forever, so there is nothing to line up."
+        return nil, Sims2Calendar.T("seasons.forever")
     end
     if today.lengthsSource ~= "game" then
-        return nil, "the season lengths could not be read from the game."
+        return nil, Sims2Calendar.T("seasons.noLengths")
     end
     local lengths = today.lengths
     for season = 0, Sims2Calendar.SeasonCount - 1 do
         if lengths[season] ~= Sims2Calendar.AlignedLength then
-            return nil, "the seasons are " .. lengths[0] .. "/" .. lengths[1] .. "/" .. lengths[2] .. "/" ..
-                lengths[3] .. " days long. Only 7 day seasons can line up with the week."
+            return nil, Sims2Calendar.T("seasons.wrongLength", { lengths = lengths[0] .. "/" .. lengths[1] .. "/" ..
+                lengths[2] .. "/" .. lengths[3] })
         end
     end
     if today.pending then
@@ -77,7 +77,7 @@ function Sims2Calendar.SeasonPlan(today)
     end
     local weekday = today.weekday
     if math.mod(today.daysLeft + weekday, Sims2Calendar.AlignedLength) == 0 then
-        return nil, "the seasons already line up with the week."
+        return nil, Sims2Calendar.T("seasons.alreadyAligned")
     end
     local cut = Sims2Calendar.AlignedLength - weekday
     local stretch = cut + Sims2Calendar.AlignedLength
@@ -90,11 +90,11 @@ end
 function Sims2Calendar.AlignSeasons(today)
     local target, reason, wait = Sims2Calendar.SeasonPlan(today)
     if wait then
-        Sims2Calendar.Notify("The game hasn't counted today's season day yet. Try again later this morning.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.seasonsWait"))
         return false
     end
     if not target then
-        Sims2Calendar.Notify("Seasons not changed: " .. reason)
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.seasonsNotChanged", { reason = reason }))
         return true
     end
     local start = today.dayNumber - today.dayIndex
@@ -102,7 +102,7 @@ function Sims2Calendar.AlignSeasons(today)
     local ok, problem = pcall(weather.setSeasonDaysStandard, weather, target)
     local after = Sims2Calendar.CallMethod(WeatherInfo.new(today.lot), "getSeasonDaysStandard")
     if not ok or after ~= target then
-        Sims2Calendar.Notify("The season days could not be changed (" .. tostring(problem or after) .. ").")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.seasonsFailed", { problem = tostring(problem or after) }))
         return true
     end
     if target > Sims2Calendar.AlignedLength then
@@ -110,16 +110,11 @@ function Sims2Calendar.AlignSeasons(today)
         Sims2Calendar.WriteSeasonValue(today, Sims2Calendar.SeasonKeys.season, today.season)
     end
     local change = target - today.daysLeft
-    local verb = "Added"
+    local id = "notify.seasonsAdded"
     if change < 0 then
-        verb = "Removed"
+        id = "notify.seasonsRemoved"
     end
-    local amount = math.abs(change)
-    local unit = " Days"
-    if amount == 1 then
-        unit = " Day"
-    end
-    Sims2Calendar.Notify("Season Adjuster Script ran, " .. verb .. " " .. amount .. unit .. ".")
+    Sims2Calendar.Notify(Sims2Calendar.TCount(id, math.abs(change)))
     return true
 end
 
@@ -150,8 +145,7 @@ function Sims2Calendar.TickSeasonCheck()
         return
     end
     if target then
-        Sims2Calendar.Notify("The seasons don't line up with the calendar's weeks. To adjust them, go to the " ..
-            "Sims2Calendar settings and click Run Adjust Seasons Script.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.seasonsMisaligned"))
     else
         Sims2Calendar.Log("season check: " .. reason)
     end
@@ -162,7 +156,7 @@ end
 function Sims2Calendar.AlignSeasonsNow()
     local ok, problem = pcall(Sims2Calendar.LotProblem)
     if not ok or problem then
-        Sims2Calendar.Notify("Seasons can only be lined up on a lot.")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.seasonsOnLot"))
         return
     end
     local today = Sims2Calendar.GetToday()

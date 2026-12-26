@@ -64,7 +64,7 @@ function Sims2Calendar.WeatherTuningFailed(id)
     if not Sims2Calendar.weatherTuningFailed then
         Sims2Calendar.weatherTuningFailed = true
         Sims2Calendar.Log("weather forecast: could not read tuning " .. string.format("%X", id))
-        Sims2Calendar.Notify("Can't read Weather Constants")
+        Sims2Calendar.Notify(Sims2Calendar.T("notify.noWeatherConstants"))
     end
     return nil
 end

@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<strings language="en">
+
+  <!-- Days and seasons -->
+  <string id="season.spring">Spring</string>
+  <string id="season.summer">Summer</string>
+  <string id="season.fall">Fall</string>
+  <string id="season.winter">Winter</string>
+  <string id="weekday.monday">Monday</string>
+  <string id="weekday.tuesday">Tuesday</string>
+  <string id="weekday.wednesday">Wednesday</string>
+  <string id="weekday.thursday">Thursday</string>
+  <string id="weekday.friday">Friday</string>
+  <string id="weekday.saturday">Saturday</string>
+  <string id="weekday.sunday">Sunday</string>
+  <string id="weekdayShort.monday">Mon</string>
+  <string id="weekdayShort.tuesday">Tue</string>
+  <string id="weekdayShort.wednesday">Wed</string>
+  <string id="weekdayShort.thursday">Thu</string>
+  <string id="weekdayShort.friday">Fri</string>
+  <string id="weekdayShort.saturday">Sat</string>
+  <string id="weekdayShort.sunday">Sun</string>
+  <string id="day.today">Today</string>
+  <string id="day.tomorrow">Tomorrow</string>
+  <string id="day.name">{weekday}, {season} day {day}</string>
+  <string id="day.todayName">Today, {name}</string>
+  <string id="day.tomorrowName">Tomorrow, {name}</string>
+  <string id="day.seasonDay">{season}, day {day} of {length}</string>
+  <string id="day.titleSeasonDay">{title}, {season} day {day} of {length}</string>
+  <string id="day.eventPhase">Event {phase}</string>
+  <string id="clock.am">AM</string>
+  <string id="clock.pm">PM</string>
+
+  <!-- Troubleshooting -->
+  <string id="notify.reportSaved">Report saved in {path}</string>
+  <string id="notify.reportFailed">The report could not be saved.</string>
+  <string id="notify.calendarReset">Calendar was reset. Controller request: {request}</string>
+  <string id="notify.honeymoonsNotRefunded">Not every honeymoon was refunded: {problem}</string>
+  <string id="notify.vacationsNotRemoved">Not every vacation was removed: {problem}</string>
+  <string id="notify.calendarCleared">The calendar was cleared. §{amount} was refunded.</string>
+  <string id="notify.vacationKept">The vacation that leaves today was kept.</string>
+  <string id="notify.calendarBusy">The calendar is busy. Try again in a moment, or use calendarreset first.</string>
+
+  <!-- Event types -->
+  <string id="event.house">House Party</string>
+  <string id="event.wedding">Wedding</string>
+  <string id="event.anniversary">Golden Anniversary</string>
+  <string id="event.birthday">Birthday</string>
+  <string id="event.graduation">Graduation</string>
+  <string id="event.toga">Toga Party</string>
+  <string id="event.sports">Sports Party</string>
+  <string id="event.newYear">New Year's Bash</string>
+  <string id="event.building">Building Party</string>
+  <string id="eventCard.house">House Party</string>
+  <string id="eventCard.wedding">Wedding Party</string>
+  <string id="eventCard.anniversary">Anniversary Party</string>
+  <string id="eventCard.birthday">Birthday Party</string>
+  <string id="eventCard.graduation">Graduation Party</string>
+  <string id="eventCard.toga">Toga Party</string>
+  <string id="eventCard.sports">Sports Party</string>
+  <string id="eventCard.newYear">New Year's Bash</string>
+  <string id="eventCard.building">Building Party</string>
+  <string id="event.fallback">event</string>
+  <string id="eventCard.fallback">Party</string>
+
+  <!-- Event notifications -->
+  <string id="notify.honeymoonRefunded">The honeymoon was refunded.</string>
+  <string id="notify.honeymoonBooked">The honeymoon is booked. The shuttle will arrive after the wedding.</string>
+  <string id="notify.honeymoonNotBooked">The honeymoon was not booked, but the wedding is still planned.</string>
+  <string id="notify.honeymoonFailed">Could not book the honeymoon: {problem}</string>
+  <string id="notify.plannedEveryone">{event} thrown by {host} planned for {day} at {time}. Everyone in the building is invited.</string>
+  <string id="notify.noGuestsPicked">No guests picked, the {event} was not planned.</string>
+  <string id="notify.needsGuest">The {event} needs at least one guest, so it was not planned.</string>
+  <string id="notify.plannedGuests.one">{event} thrown by {host} planned for {day} at {time} with {n} guest.</string>
+  <string id="notify.plannedGuests.other">{event} thrown by {host} planned for {day} at {time} with {n} guests.</string>
+  <string id="notify.guestListFailed">Could not open the guest list: {problem}</string>
+  <string id="notify.eventCancelled">{event} on {day} was cancelled.</string>
+  <string id="notify.cancelEventFailed">Could not cancel the event: {problem}</string>
+  <string id="notify.waiting.away">{host} isn't on the lot, so the {event} will start when they can. The calendar keeps trying until {time}.</string>
+  <string id="notify.waiting.busy">{host} can't start it right now, so the {event} will start when they can. The calendar keeps trying until {time}.</string>
+  <string id="notify.couldNotStart">{host} couldn't start the {event} planned for {time}, so it was cancelled.</string>
+  <string id="notify.standIn">{host} can't start the {event} right now, {standIn} is starting it.</string>
+  <string id="notify.skippedApartment">The {event} planned by {host} was skipped because the household doesn't live in an apartment anymore.</string>
+  <string id="notify.unsupported">The calendar can't start a {event} yet, so the one planned by {host} was skipped.</string>
+  <string id="notify.hostLeft">The {event} planned by {host} for {time} was cancelled because {host} doesn't live here anymore.</string>
+  <string id="notify.hostMoved">The {event} planned by {host} for {time} was cancelled because it was planned in {host}'s old household.</string>
+  <string id="notify.missed">The {event} planned by {host} for {time} was missed.</string>
+  <string id="notify.reminder">{event} starts in 1 hour.</string>
+
+  <!-- Add Event window -->
+  <string id="addEvent.title">Add event</string>
+  <string id="addEvent.titleFor">Add event for {day}</string>
+  <string id="addEvent.who">Who is throwing it?</string>
+  <string id="addEvent.event">Event</string>
+  <string id="addEvent.previous">Previous event</string>
+  <string id="addEvent.next">Next event</string>
+  <string id="addEvent.noneAvailable">None available</string>
+  <string id="addEvent.honeymoon">Book Honeymoon ({price})</string>
+  <string id="addEvent.time">Time</string>
+  <string id="addEvent.hour">Hour</string>
+  <string id="addEvent.minutes">Minutes</string>
+  <string id="addEvent.amPm">AM / PM</string>
+  <string id="addEvent.save">Save Event</string>
+  <string id="notify.noSims">No Sims were found in this household</string>
+  <string id="notify.thumbnailFailed">Could not show a Sim's thumbnail. {problem}</string>
+  <string id="notify.addEventFailed">The Add Event window could not open: {problem}</string>
+
+  <!-- Calendar window -->
+  <string id="calendar.title">Calendar</string>
+  <string id="calendar.universityTitle">University Calendar</string>
+  <string id="side.planEvent">Plan Event</string>
+  <string id="side.bookVacation">Book Vacation</string>
+  <string id="blocked.past">This day has already passed</string>
+  <string id="blocked.planFull">There is no free time left for another event on this day</string>
+  <string id="blocked.planVacation">There is a vacation booked for this day</string>
+  <string id="blocked.planLate">It's too late to plan an event for today</string>
+  <string id="blocked.bookEvent">There is an event planned for this day</string>
+  <string id="blocked.bookVacation">There is already a vacation booked for this day</string>
+  <string id="blocked.bookNoDestination">This neighborhood has no vacation destinations yet</string>
+  <string id="side.workSchool">Work / School</string>
+  <string id="side.birthdays">Birthdays</string>
+  <string id="side.schedule">Schedule</string>
+  <string id="side.oldSchedule">Old Schedule</string>
+  <string id="side.thrownBy">Thrown by {host}</string>
+  <string id="side.startsAt">Starts at {time}</string>
+  <string id="side.honeymoonBooked">Honeymoon Booked</string>
+  <string id="side.everyoneInvited">Everyone Invited</string>
+  <string id="side.guestsInvited.one">{n} Guest Invited</string>
+  <string id="side.guestsInvited.other">{n} Guests Invited</string>
+  <string id="celebrant.one">For {first}</string>
+  <string id="celebrant.one.by">For {first}, by {host}</string>
+  <string id="celebrant.two">For {first} &amp; {second}</string>
+  <string id="celebrant.two.by">For {first} &amp; {second}, by {host}</string>
+  <string id="celebrant.oneOther">For {first} &amp; 1 other</string>
+  <string id="celebrant.oneOther.by">For {first} &amp; 1 other, by {host}</string>
+  <string id="celebrant.others">For {first} &amp; {count} others</string>
+  <string id="celebrant.others.by">For {first} &amp; {count} others, by {host}</string>
+  <string id="confirm.cancelEventTitle">Cancel Event</string>
+  <string id="confirm.cancelEvent">Are you sure you want to cancel {event} on {day}?</string>
+  <string id="confirm.cancelVacationTitle">Cancel Vacation</string>
+  <string id="confirm.cancelVacation">Are you sure you want to cancel the booked vacation on {day}?</string>
+  <string id="notify.calendarFailed">The calendar window could not open: {problem}</string>
+
+  <!-- Tooltips -->
+  <string id="tip.work">Work</string>
+  <string id="tip.school">School</string>
+  <string id="tip.workSchool">Work &amp; School</string>
+  <string id="tip.career">Career</string>
+  <string id="tip.major">Major</string>
+  <string id="tip.privateSchool">Private School</string>
+  <string id="tip.publicSchool">Public School</string>
+  <string id="tip.careerShort">C</string>
+  <string id="tip.schoolShort">S</string>
+  <string id="tip.birthday">Birthday</string>
+  <string id="tip.growsUp.one">{names} grows up</string>
+  <string id="tip.growsUp.other">{names} grow up</string>
+  <string id="tip.growsUpTo">Grows up to {age}</string>
+  <string id="tip.temperature">Temperature</string>
+  <string id="tip.temperatureForecast">Temperature Forecast</string>
+  <string id="tip.likely">Likely {temperature}</string>
+  <string id="tip.weatherForecast">Weather Forecast</string>
+  <string id="tip.currentWeather">Current Weather</string>
+  <string id="tip.event">Event</string>
+  <string id="tip.events">Events</string>
+  <string id="tip.vacation">Vacation</string>
+  <string id="list.and">{first} and {last}</string>
+
+  <!-- Ages -->
+  <string id="age.toddler">Toddler</string>
+  <string id="age.child">Child</string>
+  <string id="age.teen">Teen</string>
+  <string id="age.adult">Adult</string>
+  <string id="age.elder">Elder</string>
+
+  <!-- Vacations -->
+  <string id="vacation.title">Book vacation</string>
+  <string id="vacation.titleFor">Book vacation for {day}</string>
+  <string id="vacation.who">Who is booking it?</string>
+  <string id="vacation.choose">Choose Destination</string>
+  <string id="vacation.card">Vacation</string>
+  <string id="vacation.cardTitle">{place} Vacation</string>
+  <string id="vacation.bookedBy">Booked by {name}</string>
+  <string id="vacation.bookedByPhone">Booked by {name} (phone)</string>
+  <string id="vacation.yourSim">your Sim</string>
+  <string id="vacation.yourSims">Your Sims</string>
+  <string id="vacation.at">At {lot}</string>
+  <string id="vacation.duration.one">Duration: {n} Day</string>
+  <string id="vacation.duration.other">Duration: {n} Days</string>
+  <string id="vacation.leavesAt">Leaves at {time}</string>
+  <string id="notify.nobodyCanBook">Nobody at home is old enough to book a vacation.</string>
+  <string id="notify.bookVacationFailed">The Book Vacation window could not open: {problem}</string>
+  <string id="notify.leavingNow">Leaving for Vacation now</string>
+  <string id="notify.vacationCouldNotStart">The vacation could not start now.</string>
+  <string id="notify.vacationBooked">{name} booked a vacation for {day}.</string>
+  <string id="notify.vacationFailed">Could not book the vacation: {problem}</string>
+  <string id="notify.vacationCancelled">The vacation on {day} was cancelled and §{price} was refunded.</string>
+  <string id="notify.cancelVacationFailed">Could not cancel the vacation: {problem}</string>
+  <string id="vacation.place.farEast">Far East</string>
+  <string id="vacation.place.mountains">Mountains</string>
+  <string id="vacation.place.island">Island</string>
+  <string id="vacation.lotOnArrival">Lot chosen on arrival</string>
+  <string id="vacation.lotNumber">Lot {lot}</string>
+  <string id="notify.vacationTomorrow">{name}'s vacation starts tomorrow at {time}.</string>
+  <string id="notify.vacationMissed">{name}'s vacation was missed, so §{price} was refunded.</string>
+  <string id="notify.vacationReplaced">Another vacation was booked by phone for the same day, so {name}'s vacation from the calendar was cancelled and §{price} was refunded.</string>
+  <string id="notify.honeymoonShuttle">Congratulations on the Wedding! The shuttle to take you to your honeymoon is on its way.</string>
+
+  <!-- Weather -->
+  <string id="weather.until">{weather} until {time}</string>
+  <string id="weather.now">Now</string>
+  <string id="weather.untilTime">Until {time}</string>
+  <string id="notify.weatherFailed">The Weather Forecast window could not open: {problem}</string>
+  <string id="weather.clear">Clear Skies</string>
+  <string id="weather.snow">Snowing</string>
+  <string id="weather.rain">Raining</string>
+  <string id="weather.hail">Hail</string>
+  <string id="weather.rain.light">Light Rain</string>
+  <string id="weather.rain.heavy">Heavy Rain</string>
+  <string id="weather.rain.torrential">Torrential Rain</string>
+  <string id="weather.snow.light">Light Snow</string>
+  <string id="weather.snow.heavy">Heavy Snow</string>
+  <string id="weather.hail.light">Light Hail</string>
+  <string id="weather.hail.heavy">Heavy Hail</string>
+  <string id="weather.from">{weather} from {time}</string>
+  <string id="weather.withChance">{weather} ({chance}%)</string>
+  <string id="weather.chanceOf.snow">{chance}% chance of snow</string>
+  <string id="weather.chanceOf.rain">{chance}% chance of rain</string>
+  <string id="weather.chanceOf.hail">{chance}% chance of hail</string>
+  <string id="weather.block.night">Night</string>
+  <string id="weather.block.morning">Morning</string>
+  <string id="weather.block.afternoon">Afternoon</string>
+  <string id="weather.block.evening">Evening</string>
+  <string id="weather.forecastFor">Weather forecast for {day}</string>
+  <string id="weather.previous">Previous</string>
+  <string id="weather.next">Next</string>
+  <string id="temperature.freezing">Freezing</string>
+  <string id="temperature.cold">Cold</string>
+  <string id="temperature.comfortable">Comfortable</string>
+  <string id="temperature.hot">Hot</string>
+  <string id="temperature.veryHot">Very Hot</string>
+  <string id="notify.noWeatherConstants">Can't read Weather Constants</string>
+
+  <!-- Party -->
+  <string id="party.rank.roofRaiser">Roof Raiser</string>
+  <string id="party.rank.goodTime">Good Time</string>
+  <string id="party.rank.notBad">Not Bad</string>
+  <string id="party.rank.snoozer">Snoozer</string>
+  <string id="party.rank.realDud">Real Dud</string>
+  <string id="party.rank.disaster">Disaster</string>
+  <string id="party.phase.starting">Starting</string>
+  <string id="party.phase.ending">Ending</string>
+  <string id="party.phase.ongoing">Ongoing</string>
+  <string id="party.waiting">Waiting for guests</string>
+  <string id="party.status">{rank}, {left}</string>
+  <string id="party.timeLeft">{time} left</string>
+
+  <!-- Problems -->
+  <string id="sim.fallback">Sim {id}</string>
+  <string id="problem.notHome">The calendar only opens on a home lot.</string>
+  <string id="problem.notResidential">The calendar only works on residential lots for now.</string>
+  <string id="problem.controllerBusy">the calendar controller is busy.</string>
+  <string id="problem.controllerBusyRetry">the calendar controller is busy, try again in a moment.</string>
+  <string id="problem.notOnLot">{name} is not on this lot.</string>
+  <string id="problem.nobodyOnLot">nobody from the household is on the lot.</string>
+  <string id="problem.guestListOpen">a guest list is already open.</string>
+  <string id="problem.noController">could not create the calendar controller. Is sims2calendar.package installed?</string>
+  <string id="notify.controllerFailed">The calendar controller failed: {problem}</string>
+
+  <!-- Seasons -->
+  <string id="seasons.forever">the season is set to last forever, so there is nothing to line up.</string>
+  <string id="seasons.noLengths">the season lengths could not be read from the game.</string>
+  <string id="seasons.wrongLength">the seasons are {lengths} days long. Only 7 day seasons can line up with the week.</string>
+  <string id="seasons.alreadyAligned">the seasons already line up with the week.</string>
+  <string id="notify.seasonsWait">The game hasn't counted today's season day yet. Try again later this morning.</string>
+  <string id="notify.seasonsNotChanged">Seasons not changed: {reason}</string>
+  <string id="notify.seasonsFailed">The season days could not be changed ({problem}).</string>
+  <string id="notify.seasonsAdded.one">Season Adjuster Script ran, Added {n} Day.</string>
+  <string id="notify.seasonsAdded.other">Season Adjuster Script ran, Added {n} Days.</string>
+  <string id="notify.seasonsRemoved.one">Season Adjuster Script ran, Removed {n} Day.</string>
+  <string id="notify.seasonsRemoved.other">Season Adjuster Script ran, Removed {n} Days.</string>
+  <string id="notify.seasonsMisaligned">The seasons don't line up with the calendar's weeks. To adjust them, go to the Sims2Calendar settings and click Run Adjust Seasons Script.</string>
+  <string id="notify.seasonsOnLot">Seasons can only be lined up on a lot.</string>
+
+  <!-- Settings -->
+  <string id="settings.events">Events</string>
+  <string id="settings.newYear">Allow planning New Year's Bash</string>
+  <string id="settings.standIn">Another Sim on the lot hosts when the planned host is away</string>
+  <string id="settings.standInNote">Weddings and Golden Anniversaries always wait for their host.</string>
+  <string id="settings.waitHours">Hours to wait for the host</string>
+  <string id="settings.retryMinutes">Minutes between tries</string>
+  <string id="settings.window">Calendar window</string>
+  <string id="settings.windowSize">Window size</string>
+  <string id="settings.sizeMedium">Medium</string>
+  <string id="settings.sizeBig">Big</string>
+  <string id="settings.sizeVeryBig">Very Big</string>
+  <string id="settings.sizeNote">A size that doesn't fit the screen falls back to a smaller one.</string>
+  <string id="settings.bigIcons">Bigger section icons</string>
+  <string id="settings.bigIconsNote">Makes the day cards icons and strip bigger</string>
+  <string id="settings.compactBirthdays">Compact Birthdays</string>
+  <string id="settings.clock24">Use 24 hour clock</string>
+  <string id="settings.university">University</string>
+  <string id="settings.compactSchedule">Compact Schedule</string>
+  <string id="settings.seasons">Seasons</string>
+  <string id="settings.alignSeasons">Run Adjust Seasons Script</string>
+  <string id="settings.alignSeasonsNote">Adjust the season remaining days to match the calendar</string>
+  <string id="settings.troubleshooting">Troubleshooting</string>
+  <string id="settings.report">Save Report</string>
+  <string id="settings.reportTip">Save the calendar's state to the log</string>
+  <string id="settings.reset">Reset Calendar</string>
+  <string id="settings.resetTip">Helps reset the calendar if it's stuck</string>
+  <string id="settings.clear">Clear Calendar</string>
+  <string id="settings.clearTip">Removes all planned events and vacations</string>
+
+  <!-- Mod bar -->
+  <string id="bar.calendar">Calendar (Ctrl+M)</string>
+
+  <!-- University -->
+  <string id="uni.year">Year {year}</string>
+  <string id="uni.semester">Semester {semester}</string>
+  <string id="uni.exam">Final exam</string>
+  <string id="uni.undeclared">Undeclared</string>
+  <string id="uni.gpa">GPA {gpa}</string>
+  <string id="uni.classTime">{start}–{finish}</string>
+  <string id="uni.semesterTitle">Year {year}, semester {semester}</string>
+  <string id="uni.grade">Grade {letter}</string>
+  <string id="uni.grant">Grant §{money}</string>
+  <string id="uni.cardGrade">Grade: {letter}</string>
+  <string id="uni.cardAmount">Grant: §{money}</string>
+  <string id="uni.graduated">Graduated</string>
+  <string id="uni.graduatedHonors">Graduated: {honor}</string>
+  <string id="uni.cumLaude">Cum Laude</string>
+  <string id="uni.magnaCumLaude">Magna Cum Laude</string>
+  <string id="uni.summaCumLaude">Summa Cum Laude</string>
+  <string id="uni.deansList">Dean's List</string>
+</strings>
